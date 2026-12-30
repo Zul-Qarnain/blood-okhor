@@ -1,10 +1,10 @@
-# Okkhor — reference analysis
+# Okhor — reference analysis
 
 Clean-room analysis of the two reference projects, read as text
 only. No code was built, run, imported, or copied from either
 project (see `NOTICE`). This document records the architecture
-and features Okkhor is modelled on, and honestly maps each
-feature to Okkhor's current state.
+and features Okhor is modelled on, and honestly maps each
+feature to Okhor's current state.
 
 ## 1. Avro Keyboard (mugli/Avro-Keyboard)
 
@@ -51,7 +51,7 @@ feature to Okkhor's current state.
   scheme), five fixed layouts (`Probhat.json`,
   `National_Jatiya.json`, `Munir_Optima.json`,
   `Avro_Easy.json`, `Borno.json`), `dictionary.json`,
-  `autocorrect.json`, `regex.json`, `suffix.json`. Okkhor does
+  `autocorrect.json`, `regex.json`, `suffix.json`. Okhor does
   **not** copy these data files; only the factual key legends
   of the layouts (standard published mappings) are encoded.
 - **Features (per its README):** Top Bar, Layout Viewer,
@@ -72,23 +72,23 @@ phonetic, MIT), `poriborton` (Unicode <-> Bijoy, MIT),
 
 No existing Blood package for Bangla/Avro input was found:
 
-- `blood pkg search okkhor|bangla|avro` (Blood toolchain
+- `blood pkg search okhor|bangla|avro` (Blood toolchain
   0.0.26 registry): no matches for any term.
-- GitHub repository search for `okkhor`: 13 hits, all
+- GitHub repository search for `okhor`: 13 hits, all
   unrelated projects (news, streaming, profile repos).
 - GitHub repository search for Bangla + Blood in
   name/description: hits are "blood donation" applications
   in Java/TypeScript/Dart, not the Blood programming
   language and not keyboards.
 
-Okkhor is therefore the first Blood package in this space,
+Okhor is therefore the first Blood package in this space,
 as far as these public indexes showed on the date above.
 blood.supply publication has **not** happened; see the
 publish steps in the final report / `docs/ROADMAP.md`.
 
 ## 4. Feature matrix
 
-| Feature | Avro | OpenBangla | Okkhor 0.1.0 |
+| Feature | Avro | OpenBangla | Okhor 0.1.0 |
 |---|---|---|---|
 | Avro Phonetic typing | Have | Have | **Have** (scheme + documented extensions) |
 | Independent vowels / kar forms | Have | Have | **Have** |
@@ -117,7 +117,7 @@ publish steps in the final report / `docs/ROADMAP.md`.
 
 ## 5. Blood limits encountered
 
-- The bare toolchain binary at `~/okkhor-work/bin/blood`
+- The bare toolchain binary at `~/okhor-work/bin/blood`
   cannot find its stdlib/guide share directory; the working
   toolchain is the installed one at
   `~/.blood/toolchains/v0.0.26/blood`
@@ -130,7 +130,7 @@ publish steps in the final report / `docs/ROADMAP.md`.
   package that declares `.Stdio`/`.Env` caps can wrap the
   same API (see ROADMAP issue "CLI shell with caps").
 - No IBus/TSF/OS-input FFI exists in the declared
-  dependency set, so Okkhor currently ships the complete
+  dependency set, so Okhor currently ships the complete
   input-method *logic* (phonetic engine, layouts,
   automation, dictionary) with no OS IME shell. This is
   documented as Roadmap, not silently omitted.

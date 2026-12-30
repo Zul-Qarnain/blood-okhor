@@ -1,4 +1,4 @@
-namespace okkhor
+namespace okhor
 
 // Reverse phonetic conversion: Bangla Unicode -> Latin phonetic
 // spelling, in the spirit of OpenBangla's dhoni. Original code;

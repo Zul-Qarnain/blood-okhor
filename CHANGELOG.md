@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Okkhor are documented here. Format:
+All notable changes to Okhor are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/), semantic
 versioning.
 
@@ -9,11 +9,11 @@ versioning.
 ### Renamed
 
 - Package, namespace, repository directory, and source/test
-  file names renamed to **Okkhor** — the correct Banglish
-  spelling of অক্ষর ("letter/syllable") — including the
-  `okkhor` package name in `package.blood`, namespace
-  `okkhor` in `src/okkhor.blood`, and example module paths
-  `okkhor.examples.demo` / `okkhor.examples.probe`.
+  file names renamed (back) to **Okhor** — Okhor (অক্ষর,
+  "letter") is the final project name — including the
+  `okhor` package name in `package.blood`, namespace
+  `okhor` in `src/okhor.blood`, and example module paths
+  `okhor.examples.demo` / `okhor.examples.probe`.
   Typing follows the documented Avro Phonetic scheme; no
   behaviour, transliteration logic, layouts, dictionary,
   or tests changed apart from names/paths.

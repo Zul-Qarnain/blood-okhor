@@ -1,10 +1,10 @@
-/// Okkhor (অক্ষর, "letter"): Avro Phonetic transliteration, fixed Bangla
+/// Okhor (অক্ষর, "letter"): Avro Phonetic transliteration, fixed Bangla
 /// keyboard layouts, typing automation, suggestions, autocorrect and
 /// reverse phonetic conversion for Blood. Pure Blood, no capabilities.
 /// An original clean-room implementation inspired by Avro Keyboard and
 /// OpenBangla Keyboard; no code or data copied from either (see NOTICE).
 Package {
-    name: "okkhor"
+    name: "okhor"
     version: "0.1.0"
     caps: []
     toolchain: "0.0.26"

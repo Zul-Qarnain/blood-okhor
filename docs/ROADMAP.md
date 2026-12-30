@@ -1,17 +1,17 @@
-# Okkhor roadmap
+# Okhor roadmap
 
-Okkhor 0.1.0 is a pure-Blood Bangla input-method logic library:
+Okhor 0.1.0 is a pure-Blood Bangla input-method logic library:
 Avro Phonetic engine, five fixed layouts, typing automation,
 suggestions/autocorrect/dictionary helpers, and reverse
 phonetic. Everything below is **not** in 0.1.0. Each item is
 written as a ready-to-file contributor issue with acceptance
-criteria. Nothing has been filed or published yet; Okkhor is
+criteria. Nothing has been filed or published yet; Okhor is
 local-only until Shihab approves publishing.
 
 ## Issue: OS IME shell (Linux IBus)
-- File `okkhor-ibus` as a separate downstream package that
-  declares the needed caps/FFI and calls `okkhor.transliterate`,
-  `okkhor.convert_keys_normalized`, and `okkhor.suggest`.
+- File `okhor-ibus` as a separate downstream package that
+  declares the needed caps/FFI and calls `okhor.transliterate`,
+  `okhor.convert_keys_normalized`, and `okhor.suggest`.
 - Acceptance: typing "ami" in a Linux app with the shell
   active commits আমি; Probhat mode converts keystrokes via
   `convert_keys_normalized`; `blood check/lint/test` green in
@@ -20,7 +20,7 @@ local-only until Shihab approves publishing.
 ## Issue: OS IME shell (Windows TSF)
 - Same shape as the IBus shell, for Windows Text Services.
 - Acceptance: same conversions as the IBus shell on Windows;
-  no behavior difference in the shared `okkhor` core.
+  no behavior difference in the shared `okhor` core.
 
 ## Issue: CLI shell with capabilities
 - Small downstream binary package declaring `.Stdio` and
@@ -80,7 +80,7 @@ local-only until Shihab approves publishing.
 ## Issue: Publish to blood.supply (needs Shihab approval)
 - Steps: create GitHub repo under Shihab's account, push,
   register/publish the package, verify a fresh consumer can
-  `blood pkg add okkhor`.
+  `blood pkg add okhor`.
 - Acceptance: consumer-by-registry (not by path) converts
   "ami bangla" -> "আমি বাংলা"; version in README/CHANGELOG
   matches the published tag. **Do not file/publish until

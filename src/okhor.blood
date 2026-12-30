@@ -1,6 +1,6 @@
-namespace okkhor
+namespace okhor
 
-// Okkhor core: Avro Phonetic transliteration (English -> Bangla Unicode).
+// Okhor core: Avro Phonetic transliteration (English -> Bangla Unicode).
 //
 // This is an original, clean-room implementation of the documented
 // Avro Phonetic scheme (the typing scheme published by OmicronLab
@@ -27,7 +27,7 @@ namespace okkhor
 //   and .` / :` give a literal dot / colon.
 //   Digits 0-9 become Bangla digits ০-৯.
 //
-// Okkhor conveniences beyond the documented scheme (documented in
+// Okhor conveniences beyond the documented scheme (documented in
 // README): sentence-initial capitals that Avro leaves unassigned
 // map like their lowercase (Ami আমি, Bangla বাংলা, Emon এমন),
 // aa is আ/া, and a word-final o after a simple consonant is ো

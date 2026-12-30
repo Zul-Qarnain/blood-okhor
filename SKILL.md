@@ -1,11 +1,11 @@
 ---
-name: okkhor
-description: Use Okkhor, the pure-Blood Bangla input-method logic library (Avro Phonetic transliteration, five fixed layouts Probhat/National/Munir Optima/Avro Easy/Bornona, typing automation, suggestions/autocorrect, reverse phonetic). Use when a task needs English-phonetic -> Bangla Unicode conversion (ami -> আমি), fixed-layout keystroke conversion, Bangla digit conversion, or Bangla -> Latin phonetic spelling.
+name: okhor
+description: Use Okhor, the pure-Blood Bangla input-method logic library (Avro Phonetic transliteration, five fixed layouts Probhat/National/Munir Optima/Avro Easy/Bornona, typing automation, suggestions/autocorrect, reverse phonetic). Use when a task needs English-phonetic -> Bangla Unicode conversion (ami -> আমি), fixed-layout keystroke conversion, Bangla digit conversion, or Bangla -> Latin phonetic spelling.
 ---
 
-# Okkhor
+# Okhor
 
-Pure Blood 0.0.26 library, namespace `okkhor`, `caps: []` (no
+Pure Blood 0.0.26 library, namespace `okhor`, `caps: []` (no
 IO/Env/Stdio). Local and unpublished; import by path until
 Shihab approves publishing. MIT, clean-room (see `NOTICE`) —
 never copy code/data from Avro Keyboard or OpenBangla
@@ -15,18 +15,18 @@ Keyboard into this package.
 
 | Need | Call | Example |
 |---|---|---|
-| Phonetic + autocorrect | `okkhor.transliterate(s)` | `"ami bangla"` -> `আমি বাংলা` |
-| Scheme only, no dictionary | `okkhor.transliterate_raw(s)` | `"dhonnobad"` -> `ধন্নবাদ` |
-| User autocorrect rules first | `okkhor.transliterate_with(s, rules)` with `okkhor.autocorrect_new()` / `okkhor.autocorrect_add(mut rules, from, to)` | rules checked before the 141-entry built-in table |
-| Fixed-layout typing | `okkhor.convert_keys(layout, keys)` | `("probhat","vmi")` -> `আমি`; `("national","fhQVh")` -> `বাংলা` |
-| Fixed-layout + automation | `okkhor.convert_keys_normalized(layout, keys)` | what an IME shell commits |
-| AltGr layer | `okkhor.convert_keys_altgr(layout, keys)`, `okkhor.layout_key(layout, key, layer)` (0 normal, 1 shift, 2 AltGr, 3 shift+AltGr) | `layout_key("probhat","a",0)` -> `া` |
-| Layout names | `okkhor.layout_names()` | `probhat, national, munir-optima, avro-easy, bornona` |
-| Reverse phonetic | `okkhor.bangla_to_phonetic(s)` | `আমি` -> `ami`, `অক্ষর` -> `okkhor` |
-| Suggestions while typing | `okkhor.suggest(input)` (max 8) | `suggest("bhalo")` starts `ভালো` |
-| Spell help | `okkhor.spell_suggestions(word)`, `okkhor.is_in_dictionary(word)`, `okkhor.dictionary_words()` | 184-word original list |
-| Digits | `okkhor.to_bangla_digits(s)` / `okkhor.to_ascii_digits(s)` | `2026` <-> `২০২৬` |
-| Typing automation | `okkhor.form_vowels/join_kars/fix_chandrabindu/fix_reph/normalize_typing(s)` | pure functions over Bangla text |
+| Phonetic + autocorrect | `okhor.transliterate(s)` | `"ami bangla"` -> `আমি বাংলা` |
+| Scheme only, no dictionary | `okhor.transliterate_raw(s)` | `"dhonnobad"` -> `ধন্নবাদ` |
+| User autocorrect rules first | `okhor.transliterate_with(s, rules)` with `okhor.autocorrect_new()` / `okhor.autocorrect_add(mut rules, from, to)` | rules checked before the 141-entry built-in table |
+| Fixed-layout typing | `okhor.convert_keys(layout, keys)` | `("probhat","vmi")` -> `আমি`; `("national","fhQVh")` -> `বাংলা` |
+| Fixed-layout + automation | `okhor.convert_keys_normalized(layout, keys)` | what an IME shell commits |
+| AltGr layer | `okhor.convert_keys_altgr(layout, keys)`, `okhor.layout_key(layout, key, layer)` (0 normal, 1 shift, 2 AltGr, 3 shift+AltGr) | `layout_key("probhat","a",0)` -> `া` |
+| Layout names | `okhor.layout_names()` | `probhat, national, munir-optima, avro-easy, bornona` |
+| Reverse phonetic | `okhor.bangla_to_phonetic(s)` | `আমি` -> `ami`, `অক্ষর` -> `okkhor` |
+| Suggestions while typing | `okhor.suggest(input)` (max 8) | `suggest("bhalo")` starts `ভালো` |
+| Spell help | `okhor.spell_suggestions(word)`, `okhor.is_in_dictionary(word)`, `okhor.dictionary_words()` | 184-word original list |
+| Digits | `okhor.to_bangla_digits(s)` / `okhor.to_ascii_digits(s)` | `2026` <-> `২০২৬` |
+| Typing automation | `okhor.form_vowels/join_kars/fix_chandrabindu/fix_reph/normalize_typing(s)` | pure functions over Bangla text |
 
 Layout names are exactly: `probhat`, `national`,
 `munir-optima`, `avro-easy`, `bornona`. Unknown layout in
@@ -37,7 +37,7 @@ returns `""`.
 
 - Case is meaningful: `T` ট vs `t` ত, `D` ড vs `d` দ,
   `N` ণ vs `n` ন, `S/sh` শ vs `Sh` ষ. Sentence-initial
-  capitals (`Ami`) are an Okkhor extension mapping like
+  capitals (`Ami`) are an Okhor extension mapping like
   lowercase.
 - Word-final `o` after a simple consonant is ো
   (`bhalo` -> ভালো); after a conjunct it stays inherent
@@ -56,8 +56,8 @@ the stdlib share): `~/.blood/toolchains/v0.0.26/blood`.
 
 ```
 blood load . && blood check && blood lint && blood test
-blood run okkhor.examples.demo     # showcase of every public API
-blood run okkhor.examples.probe    # edge-case table
+blood run okhor.examples.demo     # showcase of every public API
+blood run okhor.examples.probe    # edge-case table
 ```
 
 Gates: check ok, lint 0 findings, all tests pass. Any new

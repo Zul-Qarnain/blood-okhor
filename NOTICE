@@ -1,7 +1,7 @@
-Okkhor — clean-room notice
+Okhor — clean-room notice
 ==========================
 
-Okkhor (অক্ষর) is an original implementation written in the
+Okhor (অক্ষর) is an original implementation written in the
 Blood programming language. It is inspired by two existing
 Bangla input-method projects:
 
@@ -16,9 +16,9 @@ Bangla input-method projects:
 Clean-room statement
 --------------------
 No source code and no dictionary/data files from either
-project were copied into Okkhor. In particular:
+project were copied into Okhor. In particular:
 
-  * The Avro Phonetic engine in `src/okkhor.blood` is original
+  * The Avro Phonetic engine in `src/okhor.blood` is original
     Blood code written from the documented/public Avro
     Phonetic scheme (the typing scheme published by
     OmicronLab and used by both reference projects).
@@ -45,14 +45,14 @@ Trademarks and names
 "Avro Keyboard", "OpenBangla Keyboard", "Probhat",
 "National"/"Jatiya", "Munir Optima", "Avro Easy", and
 "Bornona" are names of the respective projects/layouts.
-Okkhor uses these names descriptively to identify the
+Okhor uses these names descriptively to identify the
 compatible typing schemes and layout legends. No affiliation
 with or endorsement by OmicronLab or the OpenBangla project
 is implied.
 
 License
 -------
-Okkhor itself is released under the MIT License (see
+Okhor itself is released under the MIT License (see
 `LICENSE`). This notice does not grant any rights in the
 reference projects, which remain under their own licenses
 (MPL-2.0 for Avro Keyboard; GPL-3.0 for OpenBangla Keyboard).
