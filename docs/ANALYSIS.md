@@ -88,7 +88,7 @@ publish steps in the final report / `docs/ROADMAP.md`.
 
 ## 4. Feature matrix
 
-| Feature | Avro | OpenBangla | Okhor 0.1.1 |
+| Feature | Avro | OpenBangla | Okhor 0.2.0 |
 |---|---|---|---|
 | Avro Phonetic typing | Have | Have | **Have** (scheme + documented extensions) |
 | Independent vowels / kar forms | Have | Have | **Have** |
@@ -111,7 +111,7 @@ publish steps in the final report / `docs/ROADMAP.md`.
 | Avro layout file v5 import | n/a (native) | Have | **Roadmap** |
 | Dictionary size / auto-learn | Have (large + autodict) | Have (large) | **Roadmap** (184 words by design; see NOTICE) |
 | Unicode <-> Bijoy/ANSI | Have | Have (poriborton) | **Roadmap** (no clean factual basic mapping claimed yet) |
-| OS IME integration (Windows TSF / Linux IBus) | Have | Have | **Not possible in Blood yet** — Blood 0.0.26 on this host has no IBus/TSF FFI surface wired for a keyboard IME; needs an HS/FFI shell (see ROADMAP) |
+| OS IME integration (Windows TSF / Linux IBus) | Have | Have | **Not possible in Blood yet** — Blood on this host has no IBus/TSF FFI surface wired for a keyboard IME; needs an HS/FFI shell (see ROADMAP) |
 | GUI (Top Bar, Layout Viewer, Skin Designer) | Have | Have | **Not possible in Blood yet** on this host — no GUI toolkit dependency is declared; the pure-logic API is shaped so a shell can render it |
 | Preview window under cursor | Have | Have | **Roadmap** (needs IME shell; `suggest()` is the model-level equivalent) |
 
@@ -120,9 +120,11 @@ publish steps in the final report / `docs/ROADMAP.md`.
 - The bare toolchain binary at `~/okhor-work/bin/blood`
   cannot find its stdlib/guide share directory; the working
   toolchain is the installed one at
-  `~/.blood/toolchains/v0.0.26/blood`
-  (`blood toolchain install 0.0.26`). All gates in this
-  project were run with that binary.
+  `~/.blood/toolchains/v0.0.27/blood`
+  (`blood toolchain install 0.0.27`; 0.2.0 pins 0.0.27,
+  upgraded from 0.0.26 after a full green check/lint/test
+  on the new toolchain). All gates in this project were run
+  with that binary.
 - Package capability model: `caps: []` means the library
   cannot provide `std.sys.Host`/`std.sys.Env`/`std.sys.Stdio`
   for a stdout CLI. The example demo therefore builds its

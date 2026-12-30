@@ -110,13 +110,263 @@ priv const AUTOCORRECT: [(str, str); 142] = [
     ("du:kho", "দুঃখ"),
 ]
 
+// ---- generated index tables (v0.2.0) ----
+
+// Derived from WORDS/AUTOCORRECT above by an offline script:
+
+// WORD_REV = bangla_to_phonetic(word) for each root (captured from
+
+// the v0.1.1 implementation); the *_SORTED arrays are index
+
+// permutations sorting the roots/keys/reverse-spellings in
+
+// codepoint order for binary search and prefix-range lookup;
+
+// WORD_WEIGHT is a hand-set frequency tier (90 everyday core,
+
+// 55 common, 40 default, 18 rare, plus a few overrides).
+
+// Regenerate if WORDS/AUTOCORRECT change: keep WORD_REV in
+
+// lockstep with bangla_to_phonetic output.
+
+priv const WORD_REV: [str; 184] = [
+    "ami", "tumi", "aponi", "se",
+    "tara", "amora", "tomora", "amar",
+    "tomar", "tar", "amader", "kemon",
+    "acho", "achi", "bhalo", "dhonybad",
+    "bangla", "bangladesh", "Dhaka", "bhaSha",
+    "manuSh", "desh", "shohor", "gram",
+    "baRi", "skul", "kolej", "bishwobidyaloy",
+    "bi", "khata", "kolom", "pani",
+    "khabar", "bhat", "mach", "mangs",
+    "Dim", "dudh", "ca", "kophi",
+    "somoy", "din", "rat", "sokal",
+    "bikal", "aj", "kal", "agamIkal",
+    "gotokal", "ekhon", "tokhon", "kokhon",
+    "kothay", "ken", "kibhabe", "ki",
+    "ke", "kon", "kot", "kaj",
+    "Taka", "poyosa", "bajar", "dokan",
+    "rasta", "gaRi", "bas", "Tren",
+    "nOUka", "akash", "megh", "brriShTi",
+    "rod", "batas", "nodI", "pahaR",
+    "gach", "phul", "pakhi", "kukur",
+    "biRal", "goru", "chagol", "ma",
+    "baba", "bhai", "bon", "chele",
+    "meye", "bondhu", "shikkhok", "chatro",
+    "Daktar", "rogI", "hasopatal", "OShudh",
+    "sustho", "osustho", "bhalobasa", "sundor",
+    "boR", "choT", "notun", "purano",
+    "gorom", "ThanDa", "sohoj", "koThin",
+    "sotyo", "mithya", "kotha", "golpo",
+    "gan", "kobita", "chobi", "khela",
+    "phuTobol", "krikeT", "kompiuTar", "mobail",
+    "inTaroneT", "phesobuk", "DaunoloD", "sophoTOyyar",
+    "krriShNo", "okkhor", "ggan", "biggan",
+    "itihas", "bhUgol", "goNit", "ingreji",
+    "porIkkha", "pholaphol", "cakori", "bybosa",
+    "ophis", "sobha", "proshno", "uttor",
+    "somosya", "somadhan", "jIbon", "mrrityu",
+    "jonmo", "prem", "anondo", "du:kh",
+    "sukh", "shanti", "zuddho", "swadhInota",
+    "potaka", "jatIy", "soNggIt", "bochor",
+    "mas", "soptah", "ghoNTa", "miniT",
+    "ajoke", "kaloke", "ekhane", "Okhane",
+    "hobe", "hocche", "geche", "pore",
+    "age", "sobai", "onek", "khub",
+    "beshi", "kom", "kharap", "oNggo",
+    "soNggo", "lokkhmI", "OItihasik", "doroja",
+    "poRa", "Id", "romojan", "namaj",
+]
+
+priv const WORD_SORTED: [u64; 184] = [
+    125, 175, 170, 136, 97, 69, 47, 168, 13, 12, 45, 160,
+    146, 2, 5, 10, 7, 0, 131, 128, 120, 181, 139, 49,
+    162, 178, 163, 95, 51, 107, 58, 110, 39, 113, 173, 118,
+    30, 26, 59, 46, 161, 55, 54, 79, 124, 56, 53, 11,
+    52, 57, 117, 29, 32, 174, 171, 115, 130, 48, 104, 81,
+    111, 76, 112, 65, 166, 23, 158, 38, 134, 114, 82, 91,
+    87, 101, 144, 153, 142, 126, 60, 67, 105, 122, 92, 36,
+    18, 50, 9, 4, 1, 6, 8, 179, 41, 147, 37, 21,
+    63, 15, 102, 74, 183, 68, 152, 132, 167, 78, 31, 75,
+    103, 138, 145, 180, 61, 133, 116, 77, 121, 28, 155, 89,
+    16, 17, 62, 73, 84, 66, 24, 44, 127, 27, 80, 71,
+    172, 86, 135, 100, 85, 33, 14, 98, 19, 129, 83, 35,
+    34, 20, 156, 109, 159, 143, 70, 88, 119, 150, 182, 42,
+    64, 93, 72, 177, 22, 149, 90, 43, 176, 154, 108, 157,
+    123, 169, 137, 140, 141, 40, 106, 148, 99, 96, 3, 25,
+    151, 165, 164, 94,
+]
+
+priv const WORD_REV_SORTED: [u64; 184] = [
+    92, 122, 18, 36, 181, 178, 95, 163, 60, 105, 67, 13,
+    12, 47, 168, 45, 160, 69, 10, 7, 0, 5, 146, 2,
+    24, 84, 62, 16, 17, 66, 73, 172, 129, 19, 85, 14,
+    98, 33, 28, 80, 127, 44, 27, 100, 155, 86, 89, 71,
+    135, 38, 134, 82, 91, 87, 101, 114, 21, 15, 41, 63,
+    179, 147, 37, 162, 49, 65, 76, 112, 166, 126, 158, 130,
+    111, 104, 81, 48, 23, 94, 164, 165, 120, 131, 128, 142,
+    153, 144, 59, 46, 161, 56, 11, 53, 32, 174, 29, 115,
+    171, 55, 54, 107, 113, 51, 26, 30, 173, 118, 57, 39,
+    58, 110, 52, 117, 124, 79, 177, 83, 34, 35, 20, 156,
+    70, 88, 159, 109, 119, 143, 68, 183, 74, 102, 175, 125,
+    170, 136, 97, 75, 78, 31, 121, 133, 116, 77, 180, 132,
+    167, 152, 61, 145, 138, 103, 64, 42, 72, 93, 182, 3,
+    149, 90, 22, 25, 154, 176, 169, 137, 106, 43, 141, 140,
+    40, 123, 157, 108, 148, 99, 96, 151, 9, 4, 50, 8,
+    6, 1, 139, 150,
+]
+
+priv const AUTO_SORTED: [u64; 142] = [
+    123, 122, 121, 114, 132, 51, 124, 75, 74, 95, 38, 40,
+    90, 80, 133, 128, 81, 55, 78, 96, 140, 27, 21, 44,
+    94, 43, 57, 29, 2, 82, 129, 60, 37, 135, 72, 54,
+    1, 141, 102, 106, 7, 127, 34, 0, 73, 113, 91, 11,
+    137, 136, 84, 22, 92, 14, 3, 88, 100, 45, 63, 86,
+    115, 62, 17, 134, 125, 126, 117, 61, 68, 42, 41, 16,
+    58, 47, 110, 13, 32, 4, 18, 101, 109, 76, 31, 59,
+    26, 116, 36, 49, 8, 118, 85, 77, 19, 20, 25, 56,
+    93, 131, 107, 35, 79, 83, 108, 28, 33, 87, 120, 64,
+    65, 97, 67, 138, 99, 98, 48, 89, 111, 69, 104, 103,
+    130, 46, 105, 5, 50, 112, 24, 70, 139, 71, 66, 23,
+    53, 119, 52, 15, 30, 39, 9, 6, 12, 10,
+]
+
+priv const WORD_WEIGHT: [u64; 184] = [
+    90, 90, 90, 90, 90, 90, 55, 90, 90, 90, 55, 90,
+    90, 90, 90, 40, 90, 85, 85, 65, 90, 90, 60, 60,
+    40, 55, 55, 40, 90, 18, 18, 90, 18, 90, 18, 18,
+    18, 18, 90, 18, 40, 90, 90, 90, 18, 90, 90, 18,
+    18, 90, 18, 90, 40, 90, 40, 90, 90, 90, 90, 90,
+    90, 40, 55, 55, 55, 40, 18, 18, 18, 55, 18, 18,
+    18, 18, 18, 40, 55, 55, 55, 55, 40, 18, 18, 90,
+    90, 90, 90, 55, 40, 90, 55, 55, 55, 18, 18, 18,
+    55, 55, 80, 55, 40, 55, 55, 40, 55, 55, 55, 55,
+    55, 55, 90, 55, 55, 18, 55, 55, 18, 18, 18, 18,
+    18, 18, 18, 40, 55, 55, 55, 55, 55, 18, 18, 18,
+    55, 18, 55, 18, 55, 18, 55, 55, 55, 18, 55, 18,
+    18, 55, 55, 55, 55, 18, 18, 18, 18, 40, 18, 55,
+    55, 55, 55, 55, 55, 55, 55, 55, 90, 90, 90, 90,
+    90, 90, 90, 90, 90, 55, 55, 25, 25, 18, 18, 55,
+    40, 55, 55, 55,
+]
+
+priv const WORD_CP_LEN: [u64; 184] = [
+    3, 4, 4, 2, 4, 4, 5, 4, 5, 3, 6, 4,
+    3, 3, 4, 7, 5, 8, 4, 4, 5, 3, 3, 5,
+    4, 5, 4, 13, 2, 4, 3, 4, 5, 3, 3, 4,
+    3, 3, 2, 3, 3, 3, 3, 4, 5, 2, 3, 8,
+    5, 3, 3, 3, 5, 3, 6, 2, 2, 3, 2, 3,
+    4, 4, 5, 5, 6, 4, 3, 5, 4, 4, 3, 6,
+    3, 5, 3, 5, 3, 3, 4, 5, 5, 3, 4, 2,
+    4, 3, 3, 4, 4, 5, 6, 5, 7, 4, 8, 4,
+    5, 6, 8, 6, 2, 3, 4, 6, 3, 6, 3, 4,
+    4, 6, 3, 4, 3, 5, 3, 4, 5, 7, 9, 6,
+    9, 6, 7, 9, 5, 5, 5, 7, 6, 5, 4, 6,
+    7, 5, 5, 6, 4, 3, 6, 5, 6, 6, 4, 6,
+    4, 5, 5, 4, 3, 6, 5, 9, 5, 5, 6, 3,
+    3, 6, 5, 5, 4, 5, 5, 5, 3, 5, 4, 3,
+    3, 4, 4, 3, 4, 2, 5, 4, 4, 7, 8, 4,
+    3, 2, 5, 5,
+]
+
+priv const WORD_REV_CP_LEN: [u64; 184] = [
+    3, 4, 5, 2, 4, 5, 6, 4, 5, 3, 6, 5,
+    4, 4, 5, 8, 6, 10, 5, 6, 6, 4, 6, 4,
+    4, 4, 5, 14, 2, 5, 5, 4, 6, 4, 4, 5,
+    3, 4, 2, 5, 5, 3, 3, 5, 5, 2, 3, 8,
+    7, 5, 6, 6, 6, 3, 7, 2, 2, 3, 3, 3,
+    4, 6, 5, 5, 5, 4, 3, 4, 5, 5, 4, 8,
+    3, 5, 4, 5, 4, 4, 5, 5, 5, 4, 6, 2,
+    4, 4, 3, 5, 4, 6, 8, 6, 6, 4, 9, 6,
+    6, 7, 9, 6, 3, 4, 5, 6, 5, 6, 5, 6,
+    5, 6, 5, 5, 3, 6, 5, 5, 8, 6, 9, 6,
+    9, 8, 8, 11, 8, 6, 4, 6, 6, 6, 5, 7,
+    8, 9, 6, 6, 5, 5, 7, 5, 7, 8, 5, 7,
+    5, 4, 6, 5, 4, 6, 6, 10, 6, 5, 7, 6,
+    3, 6, 6, 5, 5, 6, 6, 6, 4, 6, 5, 4,
+    3, 5, 4, 4, 5, 3, 6, 5, 6, 7, 9, 6,
+    4, 2, 7, 5,
+]
+
+
+// ---- v0.2.0 morphology: common suffix stripping / generation ----
+//
+// Effective vocabulary grows by rule, not by corpus: a root in
+// WORDS plus a common Bangla suffix (plural গুলো/গুলি, oblique
+// দের/কে/তে/এর/র, থেকে, খানা, টা) is recognised, and generated
+// root+suffix forms are offered by `candidates`. Limits: the
+// stem left after stripping must itself be a listed root (so
+// oblique pronoun stems like আমা- in আমাকে are NOT recognised,
+// because আমা is not a root), at most two suffixes strip
+// (মানুষগুলোকে -> মানুষ), and generated forms are heuristic
+// suggestions, not a grammar.
+
+priv const STRIP_SUFFIXES: [str; 10] = [
+    "গুলো", "থেকে", "খানা", "গুলি", "দের", "কে", "তে", "ের", "টা", "র",
+]
+
+priv const GEN_SUFFIX_BN: [str; 6] = ["গুলো", "গুলি", "দের", "কে", "তে", "র"]
+priv const GEN_SUFFIX_REV: [str; 6] = ["gulo", "guli", "der", "ke", "te", "r"]
+
+// ---- indexed lookups (sorted tables + binary search) ----
+
+
+// Byte-order comparison for the binary searches below
+// (std.bytes.cmp over UTF-8 bytes = codepoint order).
+fn str_lt(a: str, b: str) -> bool {
+    std.bytes.cmp(a, b) == .Less
+}
+
+fn word_lower_bound(word: str) -> u64 {
+    let lo: u64 = 0
+    let hi: u64 = 184
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if str_lt(WORDS[WORD_SORTED[mid]], word) {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    lo
+}
+
+fn rev_lower_bound(rev: str) -> u64 {
+    let lo: u64 = 0
+    let hi: u64 = 184
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if str_lt(WORD_REV[WORD_REV_SORTED[mid]], rev) {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    lo
+}
+
+fn auto_lower_bound(key: str) -> u64 {
+    let lo: u64 = 0
+    let hi: u64 = 142
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if str_lt(AUTOCORRECT[AUTO_SORTED[mid]].0, key) {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    lo
+}
+
 /// The built-in autocorrect entry for one typed word, if any.
 /// `autocorrect_word("facebook")` is `.Some("ফেসবুক")`.
+/// Binary search over the sorted key index: O(log 142).
 pub fn autocorrect_word(word: str) -> Option<str> {
-    for i in 0..AUTOCORRECT.len() {
-        if AUTOCORRECT[i].0 == word {
-            return .Some(AUTOCORRECT[i].1.clone())
-        }
+    let at = auto_lower_bound(word)
+    if at < 142 && AUTOCORRECT[AUTO_SORTED[at]].0 == word {
+        return .Some(AUTOCORRECT[AUTO_SORTED[at]].1.clone())
     }
     .None
 }
@@ -132,7 +382,9 @@ pub fn autocorrect_entries() -> Vec<(str, str)> {
 
 /// The embedded common-word list used for suggestions and
 /// spell-checking. Small and original by design; see the file
-/// header for why no large dictionary is bundled.
+/// header for why no large dictionary is bundled. These are the
+/// 184 roots; `is_in_dictionary` also recognises them with
+/// common suffixes (see morphology note above).
 pub fn dictionary_words() -> Vec<str> {
     let out = Vec.new<str>()
     for i in 0..WORDS.len() {
@@ -141,17 +393,33 @@ pub fn dictionary_words() -> Vec<str> {
     out
 }
 
-/// True if `word` (Bangla) is in the embedded word list.
-pub fn is_in_dictionary(word: str) -> bool {
-    for i in 0..WORDS.len() {
-        if WORDS[i] == word { return true }
+fn dict_exact(word: str) -> bool {
+    let at = word_lower_bound(word)
+    at < 184 && WORDS[WORD_SORTED[at]] == word
+}
+
+fn dict_known_depth(word: str, depth: u64) -> bool {
+    if dict_exact(word) { return true }
+    if depth == 0 { return false }
+    for i in 0..STRIP_SUFFIXES.len() {
+        let sfx = STRIP_SUFFIXES[i]
+        if word.len() > sfx.len() && word.ends_with(sfx) {
+            let root = word[0..word.len() - sfx.len()]
+            if dict_known_depth(root, depth - 1) { return true }
+        }
     }
     false
 }
 
-fn edit_distance(a: str, b: str) -> u64 {
-    let xs = cps(a)
-    let ys = cps(b)
+/// True if `word` (Bangla) is a listed root or a listed root
+/// plus up to two common suffixes (গুলো, দের, কে, তে, এর, র,
+/// থেকে, খানা, টা...). `is_in_dictionary("বাংলা")` and
+/// `is_in_dictionary("বাড়িতে")` are both true.
+pub fn is_in_dictionary(word: str) -> bool {
+    dict_known_depth(word, 2)
+}
+
+fn edit_distance_pts(xs: Vec<u64>, ys: Vec<u64>, limit: u64) -> u64 {
     let prev = Vec.new<u64>()
     for j in 0..ys.len() + 1 {
         prev.push(j)
@@ -159,96 +427,247 @@ fn edit_distance(a: str, b: str) -> u64 {
     for i in 1..xs.len() + 1 {
         let cur = Vec.new<u64>()
         cur.push(i)
+        let row_min = i
         for j in 1..ys.len() + 1 {
             let cost: u64 = if xs[i - 1] == ys[j - 1] { 0 } else { 1 }
             let del = prev[j] + 1
             let ins = cur[j - 1] + 1
             let sub = prev[j - 1] + cost
             let best = if del < ins { del } else { ins }
-            cur.push(if sub < best { sub } else { best })
+            let v = if sub < best { sub } else { best }
+            cur.push(v)
+            if v < row_min { row_min = v }
         }
+        if row_min > limit { return limit + 1 }
         prev = cur
     }
     prev[ys.len()]
 }
 
-fn push_unique(mut list: Vec<str>, item: str) {
-    for i in 0..list.len() {
-        if list[i] == item { return }
-    }
-    list.push(item.clone())
+fn edit_distance(a: str, b: str) -> u64 {
+    edit_distance_pts(cps(a), cps(b), 1000000)
 }
 
-/// Ranked Bangla candidates for phonetic input being typed, the
-/// way Avro's preview window offers suggestions: the autocorrect
-/// form first, then the plain scheme conversion, then dictionary
-/// words whose phonetic spelling starts with the input, then
-/// near-miss dictionary words. At most 8 candidates.
+// Prefix buckets: indices (in original table order) whose
+// reverse spelling / autocorrect key starts with `input`,
+// found by binary search for the range start, then restored
+// to table order with a tiny insertion sort.
+fn rev_prefix_indices(input: str) -> Vec<u64> {
+    let out = Vec.new<u64>()
+    let at = rev_lower_bound(input)
+    let k = at
+    while k < 184 {
+        let idx = WORD_REV_SORTED[k]
+        if !WORD_REV[idx].starts_with(input) { break }
+        out.push(idx)
+        k = k + 1
+    }
+    for i in 1..out.len() {
+        let j = i
+        loop {
+            if j == 0 || out[j - 1] <= out[j] { break }
+            let tmp = out[j - 1]
+            out[j - 1] = out[j]
+            out[j] = tmp
+            j = j - 1
+        }
+    }
+    out
+}
+
+fn auto_prefix_indices(input: str) -> Vec<u64> {
+    let out = Vec.new<u64>()
+    let at = auto_lower_bound(input)
+    let k = at
+    while k < 142 {
+        let idx = AUTO_SORTED[k]
+        if !AUTOCORRECT[idx].0.starts_with(input) { break }
+        out.push(idx)
+        k = k + 1
+    }
+    for i in 1..out.len() {
+        let j = i
+        loop {
+            if j == 0 || out[j - 1] <= out[j] { break }
+            let tmp = out[j - 1]
+            out[j - 1] = out[j]
+            out[j] = tmp
+            j = j - 1
+        }
+    }
+    out
+}
+
+fn push_scored(mut list: Vec<(str, u64)>, item: str, score: u64) {
+    for i in 0..list.len() {
+        if list[i].0 == item {
+            if score > list[i].1 {
+                list[i] = (item.clone(), score)
+            }
+            return
+        }
+    }
+    list.push((item.clone(), score))
+}
+
+/// Ranked Bangla candidates for phonetic `input`, as
+/// (candidate, score) pairs, highest score first, at most 16.
+/// Score bands (part of the v0.2.0 API): exact autocorrect
+/// 100000; `transliterate` 90000; `transliterate_raw` 80000;
+/// dictionary words whose reverse-phonetic spelling starts
+/// with the input 70000 + 20*frequency-weight (hand-set tiers
+/// in WORD_WEIGHT, 18 rare .. 90 everyday core) - index;
+/// autocorrect keys with the input as prefix 60000 + (200 -
+/// index); near-miss reverse spellings (edit distance <= 2)
+/// 40000 - 1000*distance + 5*weight; generated root+suffix
+/// forms (গুলো/গুলি/দের/কে/তে/র) 30000 + 20*weight - index.
+/// `candidates("bhalo")[0]` is ("ভালো", 90000).
+pub fn candidates(input: str) -> Vec<(str, u64)> {
+    let out = Vec.new<(str, u64)>()
+    if input == "" { return out }
+    let hit = autocorrect_word(input)
+    if hit.is_some() { push_scored(mut out, hit ?? "", 100000) }
+    push_scored(mut out, transliterate(input), 90000)
+    push_scored(mut out, transliterate_raw(input), 80000)
+    let revs = rev_prefix_indices(input)
+    for i in 0..revs.len() {
+        let idx = revs[i]
+        if WORD_REV[idx] != input {
+            push_scored(
+                mut out,
+                WORDS[idx].clone(),
+                70000 + WORD_WEIGHT[idx] * 20 - idx,
+            )
+        }
+    }
+    let autos = auto_prefix_indices(input)
+    for i in 0..autos.len() {
+        let idx = autos[i]
+        if AUTOCORRECT[idx].0 != input {
+            push_scored(
+                mut out,
+                AUTOCORRECT[idx].1.clone(),
+                60200 - idx,
+            )
+        }
+    }
+    // Near misses on the reverse spelling (length-filtered,
+    // bounded edit distance with early exit).
+    let ys = cps(input)
+    for i in 0..WORDS.len() {
+        let dlen = if WORD_REV_CP_LEN[i] > ys.len() {
+            WORD_REV_CP_LEN[i] - ys.len()
+        } else {
+            ys.len() - WORD_REV_CP_LEN[i]
+        }
+        if dlen > 2 { continue }
+        let d = edit_distance_pts(cps(WORD_REV[i]), ys, 2)
+        if d <= 2 {
+            push_scored(
+                mut out,
+                WORDS[i].clone(),
+                40000 - d * 1000 + WORD_WEIGHT[i] * 5 - i,
+            )
+        }
+    }
+    // Morphology generation: root + common suffix whose
+    // reverse spelling starts with the input.
+    for i in 0..WORDS.len() {
+        let rev = WORD_REV[i]
+        // Only generate once the typist has typed past the
+        // root spelling into suffix territory, so exact root
+        // matches are not flooded with suffixed forms.
+        if ys.len() <= WORD_REV_CP_LEN[i] { continue }
+        if !rev.starts_with(input) && !input.starts_with(rev) { continue }
+        for sfx in 0..GEN_SUFFIX_BN.len() {
+            let grev = rev.clone()
+            grev.push(GEN_SUFFIX_REV[sfx].clone())
+            if grev.starts_with(input) && grev != input {
+                let form = WORDS[i].clone()
+                form.push(GEN_SUFFIX_BN[sfx].clone())
+                push_scored(
+                    mut out,
+                    form,
+                    30000 + WORD_WEIGHT[i] * 20 - i,
+                )
+            }
+        }
+    }
+    // Insertion sort by score, descending (list is small).
+    for i in 1..out.len() {
+        let j = i
+        loop {
+            if j == 0 || out[j - 1].1 >= out[j].1 { break }
+            let tmp = (out[j - 1].0.clone(), out[j - 1].1)
+            out[j - 1] = (out[j].0.clone(), out[j].1)
+            out[j] = tmp
+            j = j - 1
+        }
+    }
+    if out.len() > 16 {
+        let capped = Vec.new<(str, u64)>()
+        for i in 0..16 {
+            capped.push((out[i].0.clone(), out[i].1))
+        }
+        return capped
+    }
+    out
+}
+
+/// Ranked Bangla candidates for phonetic input being typed,
+/// the way Avro's preview window offers suggestions: at most
+/// 8 candidates, the top of `candidates(input)`.
 /// `suggest("bhalo")` starts with "ভালো"; `suggest("dhonno")`
 /// includes "ধন্যবাদ".
 pub fn suggest(input: str) -> Vec<str> {
+    let ranked = candidates(input)
     let out = Vec.new<str>()
-    if input == "" { return out }
-    let hit = autocorrect_word(input)
-    if hit.is_some() { push_unique(mut out, hit ?? "") }
-    push_unique(mut out, transliterate(input))
-    push_unique(mut out, transliterate_raw(input))
-    // Autocorrect keys the input is a prefix of (typing "dhonno"
-    // suggests ধন্যবাদ from the dhonnobad entry).
-    for i in 0..AUTOCORRECT.len() {
+    for i in 0..ranked.len() {
         if out.len() >= 8 { break }
-        if AUTOCORRECT[i].0.starts_with(input) && AUTOCORRECT[i].0 != input {
-            push_unique(mut out, AUTOCORRECT[i].1.clone())
-        }
-    }
-    // Dictionary words whose reverse-phonetic spelling has the
-    // input as a prefix (typing "bhalo" suggests ভালোবাসা too).
-    for i in 0..WORDS.len() {
-        if out.len() >= 8 { break }
-        let rev = bangla_to_phonetic(WORDS[i])
-        if rev.starts_with(input) && rev != input {
-            push_unique(mut out, WORDS[i].clone())
-        }
-    }
-    // Near misses by edit distance on the phonetic spelling.
-    for i in 0..WORDS.len() {
-        if out.len() >= 8 { break }
-        let rev = bangla_to_phonetic(WORDS[i])
-        if edit_distance(rev, input) <= 2 {
-            push_unique(mut out, WORDS[i].clone())
-        }
+        out.push(ranked[i].0.clone())
     }
     out
 }
 
 /// Spell-check helper: dictionary words close to a (possibly
 /// misspelled) Bangla word, nearest first, at most 5. Returns an
-/// empty list when the word itself is in the dictionary.
-/// `spell_suggestions("বাংল")` includes "বাংলা".
+/// empty list when the word itself is known (listed root or
+/// root+suffix form). `spell_suggestions("বাংল")` includes
+/// "বাংলা".
 pub fn spell_suggestions(word: str) -> Vec<str> {
     let out = Vec.new<str>()
     if is_in_dictionary(word) { return out }
-    let scored = Vec.new<(u64, str)>()
+    let ys = cps(word)
+    let scored = Vec.new<(u64, u64)>()
     for i in 0..WORDS.len() {
-        let d = edit_distance(WORDS[i], word)
+        let dlen = if WORD_CP_LEN[i] > ys.len() {
+            WORD_CP_LEN[i] - ys.len()
+        } else {
+            ys.len() - WORD_CP_LEN[i]
+        }
+        if dlen > 2 { continue }
+        let d = edit_distance_pts(cps(WORDS[i]), ys, 2)
         if d <= 2 {
-            scored.push((d, WORDS[i].clone()))
+            scored.push((d, i))
         }
     }
-    // Simple insertion sort by distance; the list is tiny.
+    // Insertion sort by (distance, index): nearest first,
+    // dictionary order breaks ties (as in v0.1.1).
     for i in 1..scored.len() {
         let j = i
         loop {
-            if j == 0 || scored[j - 1].0 <= scored[j].0 { break }
-            let tmp = (scored[j - 1].0, scored[j - 1].1.clone())
-            scored[j - 1] = (scored[j].0, scored[j].1.clone())
-            scored[j] = tmp
+            if j == 0 { break }
+            let a = scored[j - 1]
+            let b = scored[j]
+            if a.0 < b.0 || (a.0 == b.0 && a.1 <= b.1) { break }
+            scored[j - 1] = b
+            scored[j] = a
             j = j - 1
         }
     }
     for i in 0..scored.len() {
         if out.len() >= 5 { break }
-        out.push(scored[i].1.clone())
+        out.push(WORDS[scored[i].1].clone())
     }
     out
 }

@@ -5,9 +5,9 @@ description: Use Okhor, the pure-Blood Bangla input-method logic library (Avro P
 
 # Okhor
 
-Pure Blood 0.0.26 library, namespace `okhor`, `caps: []` (no
-IO/Env/Stdio). Published 0.1.1: `blood pkg add
-github:Zul-Qarnain/blood-okhor@v0.1.1 --name okhor` or
+Pure Blood 0.0.27 library, namespace `okhor`, `caps: []` (no
+IO/Env/Stdio). Published 0.2.0: `blood pkg add
+github:Zul-Qarnain/blood-okhor@v0.2.0 --name okhor` or
 `blood pkg add zul-qarnain/okhor`. MIT, clean-room
 (see `NOTICE`) — never copy code/data from Avro Keyboard or
 OpenBangla Keyboard into this package.
@@ -18,14 +18,16 @@ OpenBangla Keyboard into this package.
 |---|---|---|
 | Phonetic + autocorrect | `okhor.transliterate(s)` | `"ami bangla"` -> `আমি বাংলা` |
 | Scheme only, no dictionary | `okhor.transliterate_raw(s)` | `"dhonnobad"` -> `ধন্নবাদ` |
-| User autocorrect rules first | `okhor.transliterate_with(s, rules)` with `okhor.autocorrect_new()` / `okhor.autocorrect_add(mut rules, from, to)` | rules checked before the 142-entry built-in table |
+| User autocorrect rules first | `okhor.transliterate_with(s, rules)` with `okhor.autocorrect_new()` / `okhor.autocorrect_add(mut rules, from, to)` | rules checked before the 142-entry built-in table (indexed binary search) |
 | Fixed-layout typing | `okhor.convert_keys(layout, keys)` | `("probhat","vmi")` -> `আমি`; `("national","fhQVh")` -> `বাংলা` |
 | Fixed-layout + automation | `okhor.convert_keys_normalized(layout, keys)` | what an IME shell commits |
 | AltGr layer | `okhor.convert_keys_altgr(layout, keys)`, `okhor.layout_key(layout, key, layer)` (0 normal, 1 shift, 2 AltGr, 3 shift+AltGr) | `layout_key("probhat","a",0)` -> `া` |
 | Layout names | `okhor.layout_names()` | `probhat, national, munir-optima, avro-easy, bornona` |
 | Reverse phonetic | `okhor.bangla_to_phonetic(s)` | `আমি` -> `ami`, `অক্ষর` -> `okkhor` |
-| Suggestions while typing | `okhor.suggest(input)` (max 8) | `suggest("bhalo")` starts `ভালো` |
-| Spell help | `okhor.spell_suggestions(word)`, `okhor.is_in_dictionary(word)`, `okhor.dictionary_words()` | 184-word original list |
+| Suggestions while typing | `okhor.suggest(input)` (max 8), `okhor.candidates(input)` -> `Vec<(str, u64)>` scored | `suggest("bhalo")` starts `ভালো`; `candidates("bhalo")[0]` is `("ভালো", 90000)` |
+| IME session (key-by-key) | `okhor.session_new()` / `session_new_layout(name)`, `session_feed(mut s, key)`, `session_backspace`, `session_commit`, `session_reset`, `session_set_layout(mut s, name)`, `session_composition(s)`, `session_candidates(s)` | feed `a`,`m`,`i` -> `আ`, `আম`, `আমি` (= `transliterate`) |
+| Grapheme-safe delete | `okhor.drop_last_grapheme(s)`, `okhor.last_grapheme_len(s)` | `drop_last_grapheme("কর্ম")` -> `ক` |
+| Spell help | `okhor.spell_suggestions(word)`, `okhor.is_in_dictionary(word)`, `okhor.dictionary_words()` | 184-word original list; `is_in_dictionary` also accepts root+suffix forms (বাড়িতে, মানুষগুলো) |
 | Digits | `okhor.to_bangla_digits(s)` / `okhor.to_ascii_digits(s)` | `2026` <-> `২০২৬` |
 | Typing automation | `okhor.form_vowels/join_kars/fix_chandrabindu/fix_reph/normalize_typing(s)` | pure functions over Bangla text |
 
@@ -53,7 +55,7 @@ returns `""`.
 ## Verify changes
 
 Use the installed toolchain binary (bare binary copies lack
-the stdlib share): `~/.blood/toolchains/v0.0.26/blood`.
+the stdlib share): `~/.blood/toolchains/v0.0.27/blood`.
 
 ```
 blood load . && blood check && blood lint && blood test

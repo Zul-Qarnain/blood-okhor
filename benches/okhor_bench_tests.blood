@@ -1,0 +1,137 @@
+namespace okhor.benches
+
+// Benchmarks for Okhor (run: `blood bench benches/okhor_bench.blood (from the benches/ package dir)`, or
+// `blood bench --save v020` / `--compare v011`). Each bench_* repeats
+// its workload inside one step until the harness's step budget ends,
+// so a "step" is one full call on a fixed paragraph-sized input.
+
+fn paragraph() -> str {
+    let s = ""
+    for i in 0..200 {
+        s.push("ami bangla bhalobashi kemon acho shubho shokal dhonnobad ")
+    }
+    s
+}
+
+fn bangla_paragraph() -> str {
+    let s = ""
+    for i in 0..200 {
+        s.push("আমি বাংলা ভালোবাসি কেমন আছো শুভ সকাল ধন্যবাদ ")
+    }
+    s
+}
+
+pub fn bench_transliterate(mut b: std.perf.Bencher) -> u64 {
+    let p = paragraph()
+    let acc: u64 = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(okhor.transliterate(p).len())
+    }
+    acc
+}
+
+pub fn bench_transliterate_raw(mut b: std.perf.Bencher) -> u64 {
+    let p = paragraph()
+    let acc: u64 = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(okhor.transliterate_raw(p).len())
+    }
+    acc
+}
+
+pub fn bench_suggest(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    while b.step() {
+        for i in 0..20 {
+            acc = acc.wrapping_add(okhor.suggest("bhalo").len())
+            acc = acc.wrapping_add(okhor.suggest("dhonno").len())
+            acc = acc.wrapping_add(okhor.suggest("bangl").len())
+        }
+    }
+    acc
+}
+
+pub fn bench_spell(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    while b.step() {
+        for i in 0..20 {
+            acc = acc.wrapping_add(okhor.spell_suggestions("বাংল").len())
+            acc = acc.wrapping_add(okhor.spell_suggestions("ভালোবাস").len())
+        }
+    }
+    acc
+}
+
+pub fn bench_convert_keys(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    while b.step() {
+        for i in 0..20 {
+            acc = acc.wrapping_add(okhor.convert_keys("probhat", "vmi baLla").len())
+            acc = acc.wrapping_add(okhor.convert_keys("national", "fhQVh").len())
+            acc = acc.wrapping_add(okhor.convert_keys("munir-optima", "zpl").len())
+            acc = acc.wrapping_add(okhor.convert_keys("avro-easy", "wms").len())
+            acc = acc.wrapping_add(okhor.convert_keys("bornona", "vms").len())
+        }
+    }
+    acc
+}
+
+pub fn bench_bangla_to_phonetic(mut b: std.perf.Bencher) -> u64 {
+    let p = bangla_paragraph()
+    let acc: u64 = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(okhor.bangla_to_phonetic(p).len())
+    }
+    acc
+}
+
+pub fn bench_normalize(mut b: std.perf.Bencher) -> u64 {
+    let p = bangla_paragraph()
+    let acc: u64 = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(okhor.normalize_typing(p).len())
+    }
+    acc
+}
+
+pub fn bench_autocorrect(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    while b.step() {
+        for i in 0..50 {
+            if okhor.autocorrect_word("facebook").is_some() {
+                acc = acc.wrapping_add(1u64)
+            }
+            if okhor.is_in_dictionary("বাংলা") {
+                acc = acc.wrapping_add(1u64)
+            }
+            if okhor.autocorrect_word("zzzzqq").is_some() {
+                acc = acc.wrapping_add(1u64)
+            }
+        }
+    }
+    acc
+}
+
+pub fn bench_autocorrect_tail(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    while b.step() {
+        for i in 0..50 {
+            if okhor.autocorrect_word("du:kho").is_some() {
+                acc = acc.wrapping_add(1u64)
+            }
+            if okhor.autocorrect_word("byabsha").is_some() {
+                acc = acc.wrapping_add(1u64)
+            }
+            if okhor.autocorrect_word("zzzzqq").is_some() {
+                acc = acc.wrapping_add(1u64)
+            }
+            if okhor.is_in_dictionary("স্বাধীনতা") {
+                acc = acc.wrapping_add(1u64)
+            }
+            if okhor.is_in_dictionary("নামাজ") {
+                acc = acc.wrapping_add(1u64)
+            }
+        }
+    }
+    acc
+}

@@ -33,8 +33,7 @@ fn formed_vowel(base: u64, kar: u64) -> u64 {
 /// layouts let you type আ as অ + া. `form_vowels("অা")` is "আ",
 /// `form_vowels("অে")` is "এ", `form_vowels("অৌ")` is "ঔ".
 /// Other text is unchanged.
-pub fn form_vowels(s: str) -> str {
-    let points = cps(s)
+fn form_vowels_pts(points: Vec<u64>) -> Vec<u64> {
     let out = Vec.new<u64>()
     let i: u64 = 0
     loop {
@@ -50,7 +49,7 @@ pub fn form_vowels(s: str) -> str {
         out.push(points[i])
         i = i + 1
     }
-    str_of(out, 0, out.len())
+    out
 }
 
 fn kar_of_vowel(cp: u64) -> u64 {
@@ -82,8 +81,7 @@ fn is_preposed_kar(cp: u64) -> bool {
 ///     type kar signs from vowel keys.
 /// The last rule assumes typing order, not finished text: do not
 /// run this over arbitrary Bangla prose (কই would become কি).
-pub fn join_kars(s: str) -> str {
-    let points = cps(s)
+fn join_kars_pts(points: Vec<u64>) -> Vec<u64> {
     let out = Vec.new<u64>()
     let i: u64 = 0
     loop {
@@ -140,7 +138,7 @@ pub fn join_kars(s: str) -> str {
         out.push(cp)
         i = i + 1
     }
-    str_of(out, 0, out.len())
+    out
 }
 
 /// Chandrabindu position fixing: ঁ typed before its kar sign or
@@ -148,8 +146,7 @@ pub fn join_kars(s: str) -> str {
 /// Unicode logical order wants it. `fix_chandrabindu("কঁা")` is
 /// "কাঁ" and `fix_chandrabindu("চঁাদ")` is "চাঁদ". Correctly
 /// placed ঁ is unchanged.
-pub fn fix_chandrabindu(s: str) -> str {
-    let points = cps(s)
+fn fix_chandrabindu_pts(points: Vec<u64>) -> Vec<u64> {
     let out = Vec.new<u64>()
     let i: u64 = 0
     loop {
@@ -182,7 +179,7 @@ pub fn fix_chandrabindu(s: str) -> str {
         out.push(points[i])
         i = i + 1
     }
-    str_of(out, 0, out.len())
+    out
 }
 
 /// Old-style reph: in old fixed layouts the reph (র্) is typed
@@ -190,8 +187,7 @@ pub fn fix_chandrabindu(s: str) -> str {
 /// of a syllable; this reorders it to র + ্ + ক. A র্ that is
 /// followed by another consonant is already logical order
 /// (কর্ম) and is left alone. `fix_reph("কর্")` is "র্ক".
-pub fn fix_reph(s: str) -> str {
-    let points = cps(s)
+fn fix_reph_pts(points: Vec<u64>) -> Vec<u64> {
     let out = Vec.new<u64>()
     let i: u64 = 0
     loop {
@@ -209,7 +205,36 @@ pub fn fix_reph(s: str) -> str {
         out.push(points[i])
         i = i + 1
     }
-    str_of(out, 0, out.len())
+    out
+}
+
+// Public string wrappers over the codepoint passes above.
+// `normalize_typing` runs the four passes on one codepoint
+// vector, building the output string once instead of four
+// times (v0.2.0); results are identical to the old chained
+// string version.
+pub fn form_vowels(s: str) -> str {
+    let outp = form_vowels_pts(cps(s))
+    let n = outp.len()
+    str_of(outp, 0, n)
+}
+
+pub fn join_kars(s: str) -> str {
+    let outp = join_kars_pts(cps(s))
+    let n = outp.len()
+    str_of(outp, 0, n)
+}
+
+pub fn fix_chandrabindu(s: str) -> str {
+    let outp = fix_chandrabindu_pts(cps(s))
+    let n = outp.len()
+    str_of(outp, 0, n)
+}
+
+pub fn fix_reph(s: str) -> str {
+    let outp = fix_reph_pts(cps(s))
+    let n = outp.len()
+    str_of(outp, 0, n)
 }
 
 /// Apply all fixed-layout typing automations in order: reph,
@@ -217,5 +242,9 @@ pub fn fix_reph(s: str) -> str {
 /// text produced by fixed-layout key sequences (see
 /// `convert_keys`), not for arbitrary prose.
 pub fn normalize_typing(s: str) -> str {
-    fix_chandrabindu(form_vowels(join_kars(fix_reph(s))))
+    let staged = fix_chandrabindu_pts(
+        form_vowels_pts(join_kars_pts(fix_reph_pts(cps(s)))),
+    )
+    let n = staged.len()
+    str_of(staged, 0, n)
 }

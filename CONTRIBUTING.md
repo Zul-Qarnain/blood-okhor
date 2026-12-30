@@ -1,6 +1,6 @@
 # Contributing to Okhor
 
-Okhor is a published Blood package (0.1.1 on GitHub and in
+Okhor is a published Blood package (0.2.0 on GitHub and in
 the blood.supply registry). Contributions are welcome under
 the rules below — they exist mainly to keep the package
 clean-room and honestly tested.
@@ -56,13 +56,13 @@ check on `main`.
 
 ## Workflow
 
-Use a full Blood 0.0.26 toolchain install (a bare `blood`
+Use a full Blood 0.0.27 toolchain install (a bare `blood`
 binary copy cannot find its stdlib share — see
 `docs/ANALYSIS.md` §5):
 
 ```
-blood toolchain install 0.0.26   # once
-B="$HOME/.blood/toolchains/v0.0.26/blood"
+blood toolchain install 0.0.27   # once
+B="$HOME/.blood/toolchains/v0.0.27/blood"
 
 $B load .
 $B check        # must pass

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Zul-Qarnain/blood-okhor/actions/workflows/ci.yml/badge.svg)](https://github.com/Zul-Qarnain/blood-okhor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Blood 0.0.26](https://img.shields.io/badge/Blood-0.0.26-red.svg)](https://github.com/anomalyco/blood)
+[![Blood 0.0.27](https://img.shields.io/badge/Blood-0.0.27-red.svg)](https://github.com/anomalyco/blood)
 
 An Avro Keyboard + OpenBangla Keyboard equivalent in [Blood](https://github.com/anomalyco/blood):
 Avro Phonetic transliteration, five fixed Bangla keyboard
@@ -25,16 +25,17 @@ source code or dictionary/data files were copied from
 Avro Keyboard (MPL-2.0) or OpenBangla Keyboard (GPL-3.0);
 see `NOTICE` and `docs/ANALYSIS.md`.
 
-**Status: published 0.1.1.** Okhor is available on
+**Status: published 0.2.0.** Okhor is available on
 [GitHub](https://github.com/Zul-Qarnain/blood-okhor) and in
 the [blood.supply](https://blood.supply/registry/#/zul-qarnain/okhor)
 registry (see *Install* below).
 
-**Honest limits (0.1.1):** Okhor is a library/engine only —
+**Honest limits (0.2.0):** Okhor is a library/engine only —
 pure Blood conversion logic with no OS IME app shell yet
 (no IBus/TSF shell, GUI, or layout editor; see
 `docs/ROADMAP.md`), and the embedded dictionary is small
-(184 words; 142 autocorrect entries). Unicode <-> Bijoy
+(184 words; 142 autocorrect entries; root+suffix morphology
+recognises more forms by rule — see ARCHITECTURE). Unicode <-> Bijoy
 conversion is not included yet either.
 
 ## Install
@@ -42,7 +43,7 @@ conversion is not included yet either.
 From GitHub:
 
 ```sh
-blood pkg add github:Zul-Qarnain/blood-okhor@v0.1.1 --name okhor
+blood pkg add github:Zul-Qarnain/blood-okhor@v0.2.0 --name okhor
 ```
 
 Or from the [blood.supply registry](https://blood.supply/registry/#/zul-qarnain/okhor):
@@ -68,7 +69,7 @@ pub fn main() {
 ```
 
 Run the bundled demo from the package root (needs a full
-Blood toolchain install, e.g. `blood toolchain install 0.0.26`;
+Blood toolchain install, e.g. `blood toolchain install 0.0.27`;
 use that binary, not a bare copy — see `docs/ANALYSIS.md`).
 The demo/probe are consumer-safe (no `dbg`): each builds its
 showcase as a string internally and `main()` asserts key lines,
@@ -84,7 +85,7 @@ A second, larger probe of edge cases lives in
 
 ## API
 
-Namespace `okhor`, version `0.1.1` (`okhor.version()`).
+Namespace `okhor`, version `0.2.0` (`okhor.version()`).
 
 ### Avro Phonetic — English -> Bangla
 
@@ -149,10 +150,17 @@ shift+AltGr.
 - `suggest(input) -> Vec<str>` — up to 8 ranked candidates
   for phonetic input being typed. `suggest("bhalo")` starts
   with ভালো and includes ভালোবাসা.
+- `candidates(input) -> Vec<(str, u64)>` — the same ranking
+  with scores (at most 16; see `docs/ARCHITECTURE.md` for
+  the score bands). Dictionary hints are ranked by
+  hand-set frequency weights.
 - `dictionary_words() -> Vec<str>` — the embedded 184-word
-  original common-word list.
+  original common-word list (roots).
 - `is_in_dictionary(word)`, `spell_suggestions(word)` —
   edit-distance spell help (empty when the word is known).
+  `is_in_dictionary` also recognises a root plus common
+  suffixes (গুলো, দের, কে, তে, ের, র, থেকে...), and
+  `candidates` generates such forms while typing.
 
 The embedded list is deliberately small and original; a
 large corpus needs a permissively licensed word list, not a
@@ -167,6 +175,26 @@ copied one (roadmap).
   Unicode <-> Bijoy conversion is **not** included yet
   (roadmap: only with a clean factual basic mapping).
 
+### Incremental IME sessions (0.2.0)
+
+For keyboard shells, `session_*` drives one key at a time:
+
+```blood
+let s = okhor.session_new()             // phonetic mode
+okhor.session_feed(mut s, "a")          // -> "আ"
+okhor.session_feed(mut s, "m")          // -> "আম"
+okhor.session_feed(mut s, "i")          // -> "আমি"
+okhor.session_candidates(s)             // ranked hints for current word
+okhor.session_backspace(mut s)          // grapheme-safe
+okhor.session_commit(mut s)             // -> "আমি", clears input
+okhor.session_set_layout(mut s, "probhat")  // fixed-layout mode
+```
+
+Key-by-key composition equals `transliterate(whole)` at
+every prefix (tested). `drop_last_grapheme(s)` /
+`last_grapheme_len(s)` handle conjunct/kar clusters
+(ক্ষ, স্ত্র, কি, র্ক) as units.
+
 ## Development
 
 ```
@@ -174,10 +202,16 @@ blood load .
 blood pkg fetch
 blood check
 blood lint     # 0 findings
-blood test     # 19 tests, exact Unicode expectations
+blood test     # 26 tests, exact Unicode expectations
 ```
 
-Toolchain: Blood 0.0.26 (`package.blood` pins it). All
+Toolchain: Blood 0.0.27 (`package.blood` pins it; upgraded
+from 0.0.26 in 0.2.0 after a full green check/lint/test).
+Benchmarks: `blood bench benches/okhor_bench_tests.blood`
+(measured v0.1.1 -> v0.2.0 on Blood 0.0.27: transliterate
+−66%, raw −70%, suggest −77%, spell −57%, normalize −83%,
+reverse −18%, convert_keys −21%; see
+`docs/ARCHITECTURE.md`). All
 example data is fake/common words; no credentials, no
 network use at runtime, no capabilities.
 
@@ -188,8 +222,11 @@ network use at runtime, no capabilities.
 - `src/layouts.blood` — five fixed layouts + key conversion
 - `src/automation.blood` — typing automation
 - `src/reverse.blood` — Bangla -> Latin phonetic
+- `src/session.blood` — incremental IME sessions + grapheme helpers
+- `benches/okhor_bench_tests.blood` — `blood bench` benchmarks
 - `tests/okhor_tests.blood` — exact-Unicode test suite
 - `examples/demo.blood`, `examples/probe.blood` — runnable demos
+- `docs/ARCHITECTURE.md` — layers, indexes, measured performance
 - `docs/ANALYSIS.md`, `docs/ROADMAP.md` — reference analysis, roadmap
 
 ## License

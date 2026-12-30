@@ -64,13 +64,13 @@ pub fn autocorrect_add(mut rules: Autocorrect, from: str, to: str) {
 
 /// The package version, as a string.
 pub fn version() -> str {
-    "0.1.1"
+    "0.2.0"
 }
 
 // ---- shared helpers (same namespace, used by the other files) ----
 
 fn cps(s: str) -> Vec<u64> {
-    let out = Vec.new<u64>()
+    let out = Vec.with_capacity<u64>(s.len())
     for c in s.chars() {
         out.push(c.to_u64())
     }
@@ -78,11 +78,28 @@ fn cps(s: str) -> Vec<u64> {
 }
 
 fn str_of(points: Vec<u64>, from: u64, to: u64) -> str {
-    let out = ""
+    // Manual UTF-8 encoding into a byte buffer (v0.2.0),
+    // instead of one push_char call per codepoint.
+    let bytes = Vec.with_capacity<u8>((to - from) * 3)
     for i in from..to {
-        std.text.push_char(mut out, std.text.Char(points[i].to_u32()))
+        let cp = points[i]
+        if cp < 128 {
+            bytes.push_byte(cp.to_u8())
+        } else if cp < 2048 {
+            bytes.push_byte((0xC0 + (cp >> 6)).to_u8())
+            bytes.push_byte((0x80 + (cp & 63)).to_u8())
+        } else if cp < 65536 {
+            bytes.push_byte((0xE0 + (cp >> 12)).to_u8())
+            bytes.push_byte((0x80 + ((cp >> 6) & 63)).to_u8())
+            bytes.push_byte((0x80 + (cp & 63)).to_u8())
+        } else {
+            bytes.push_byte((0xF0 + (cp >> 18)).to_u8())
+            bytes.push_byte((0x80 + ((cp >> 12) & 63)).to_u8())
+            bytes.push_byte((0x80 + ((cp >> 6) & 63)).to_u8())
+            bytes.push_byte((0x80 + (cp & 63)).to_u8())
+        }
     }
-    out
+    std.text.from_utf8_lossy(bytes)
 }
 
 fn cp_str(cp: u64) -> str {
@@ -121,112 +138,125 @@ fn is_bangla_kar_cp(cp: u64) -> bool {
 //   kind 7 w (ব-ফলা after a consonant, ও elsewhere)
 //   kind 8 y (য-ফলা after a consonant, য় elsewhere)
 
-fn sub_ascii(s: str, i: u64, n: u64) -> str {
-    if i + n > s.len() { return "" }
-    for j in i..i + n {
-        if s.byte(j) >= 128 { return "" }
-    }
-    s[i..i + n]
-}
-
 fn is_consonant_letter(b: u8) -> bool {
-    // Letters that can start a consonant token (for rr reph).
-    let letters = "bcdfghjklmnpqrstvwxzBCDFGHJKLMNPQRSTVWXZ"
-    for c in letters.chars() {
-        if c.to_u64() == b.to_u64() { return true }
+    // Letters that can start a consonant token (for rr reph):
+    // a-z/A-Z minus vowels and y/Y (matches the v0.1.1 table).
+    if b >= 97 && b <= 122 {
+        return !(b == 97 || b == 101 || b == 105 || b == 111 || b == 117
+            || b == 121)
+    }
+    if b >= 65 && b <= 90 {
+        return !(b == 65 || b == 69 || b == 73 || b == 79 || b == 85
+            || b == 89)
     }
     false
 }
 
+// First-byte dispatch (v0.2.0): v0.1.1 built 3- and 2-byte slices
+// at every position and ran ~40 string comparisons; this reads
+// the candidate token's bytes directly. Token-for-token
+// identical to the old table (same order = same precedence):
+// 3-byte tokens, then 2-byte, then digits, then 1-byte.
 fn match_at(s: str, i: u64) -> (u64, u64, str, str) {
-    let three = sub_ascii(s, i, 3)
-    if three == "t``" { return (3, 3, "ৎ", "") }
-    if three == "chh" || three == "Chh" { return (3, 1, "ছ", "") }
-    if three == "kkh" { return (3, 1, "ক্ষ", "") }
-    if three == "rri" { return (3, 2, "ঋ", "ৃ") }
-    let two = sub_ascii(s, i, 2)
-    // rr before a consonant is reph: one র that conjuncts forward.
-    if two == "rr" && i + 2 < s.len() && is_consonant_letter(s.byte(i + 2)) {
-        return (2, 1, "র", "")
-    }
-    if two == ",," { return (2, 5, "্", "") }
-    if two == ".`" { return (2, 0, ".", "") }
-    if two == ":`" { return (2, 0, ":", "") }
-    if two == "kh" || two == "Kh" { return (2, 1, "খ", "") }
-    if two == "gh" || two == "Gh" { return (2, 1, "ঘ", "") }
-    if two == "Ng" { return (2, 1, "ঙ", "") }
-    if two == "NG" || two == "nj" { return (2, 1, "ঞ", "") }
-    if two == "ng" { return (2, 3, "ং", "") }
-    if two == "ch" || two == "Ch" { return (2, 1, "ছ", "") }
-    if two == "jh" || two == "Jh" { return (2, 1, "ঝ", "") }
-    if two == "Th" { return (2, 1, "ঠ", "") }
-    if two == "Dh" { return (2, 1, "ঢ", "") }
-    if two == "th" { return (2, 1, "থ", "") }
-    if two == "dh" { return (2, 1, "ধ", "") }
-    if two == "ph" || two == "Ph" { return (2, 1, "ফ", "") }
-    if two == "bh" || two == "Bh" { return (2, 1, "ভ", "") }
-    if two == "Sh" { return (2, 1, "ষ", "") }
-    if two == "sh" { return (2, 1, "শ", "") }
-    if two == "Rh" { return (2, 1, "ঢ়", "") }
-    if two == "gg" { return (2, 1, "জ্ঞ", "") }
-    if two == "kx" { return (2, 1, "ক্ষ", "") }
-    if two == "OI" { return (2, 2, "ঐ", "ৈ") }
-    if two == "OU" { return (2, 2, "ঔ", "ৌ") }
-    if two == "ee" { return (2, 2, "ঈ", "ী") }
-    if two == "oo" { return (2, 2, "উ", "ু") }
-    if two == "aa" { return (2, 2, "আ", "া") }
     let b = s.byte(i)
-    if b >= 48 && b <= 57 {
-        let digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"]
-        return (1, 0, digits[(b - 48).to_u64()].clone(), "")
+    if b >= 128 {
+        // Passthrough: one whole UTF-8 character.
+        let n: u64 = if b >= 240 { 4 } else if b >= 224 { 3 } else if b >= 192 { 2 } else { 1 }
+        let end = if i + n <= s.len() { i + n } else { s.len() }
+        return (end - i, 0, s[i..end].clone(), "")
     }
-    let one = sub_ascii(s, i, 1)
-    if one == "`" { return (1, 4, "", "") }
-    if one == "^" { return (1, 3, "ঁ", "") }
-    if one == ":" { return (1, 3, "ঃ", "") }
-    if one == "." { return (1, 0, "।", "") }
-    if one == "$" { return (1, 0, "৳", "") }
-    if one == "o" { return (1, 2, "অ", "") }
-    if one == "O" { return (1, 2, "ও", "ো") }
-    if one == "a" || one == "A" { return (1, 2, "আ", "া") }
-    if one == "i" { return (1, 2, "ই", "ি") }
-    if one == "I" { return (1, 2, "ঈ", "ী") }
-    if one == "u" { return (1, 2, "উ", "ু") }
-    if one == "U" { return (1, 2, "ঊ", "ূ") }
-    if one == "e" || one == "E" { return (1, 2, "এ", "ে") }
-    if one == "k" || one == "K" || one == "q" || one == "Q" {
+    let has2 = i + 1 < s.len()
+    let has3 = i + 2 < s.len()
+    let b2: u8 = if has2 { s.byte(i + 1) } else { 0 }
+    let b3: u8 = if has3 { s.byte(i + 2) } else { 0 }
+    if has3 {
+        if b == 116 && b2 == 96 && b3 == 96 { return (3, 3, "ৎ", "") }
+        if (b == 99 || b == 67) && b2 == 104 && b3 == 104 {
+            return (3, 1, "ছ", "")
+        }
+        if b == 107 && b2 == 107 && b3 == 104 { return (3, 1, "ক্ষ", "") }
+        if b == 114 && b2 == 114 && b3 == 105 { return (3, 2, "ঋ", "ৃ") }
+    }
+    if has2 {
+        // rr before a consonant is reph: one র that conjuncts forward.
+        if b == 114 && b2 == 114 && has3 && is_consonant_letter(b3) {
+            return (2, 1, "র", "")
+        }
+        if b == 44 && b2 == 44 { return (2, 5, "্", "") }
+        if b == 46 && b2 == 96 { return (2, 0, ".", "") }
+        if b == 58 && b2 == 96 { return (2, 0, ":", "") }
+        if (b == 107 || b == 75) && b2 == 104 { return (2, 1, "খ", "") }
+        if (b == 103 || b == 71) && b2 == 104 { return (2, 1, "ঘ", "") }
+        if b == 78 && b2 == 103 { return (2, 1, "ঙ", "") }
+        if b == 78 && b2 == 71 { return (2, 1, "ঞ", "") }
+        if b == 110 && b2 == 106 { return (2, 1, "ঞ", "") }
+        if b == 110 && b2 == 103 { return (2, 3, "ং", "") }
+        if (b == 99 || b == 67) && b2 == 104 { return (2, 1, "ছ", "") }
+        if (b == 106 || b == 74) && b2 == 104 { return (2, 1, "ঝ", "") }
+        if b == 84 && b2 == 104 { return (2, 1, "ঠ", "") }
+        if b == 68 && b2 == 104 { return (2, 1, "ঢ", "") }
+        if b == 116 && b2 == 104 { return (2, 1, "থ", "") }
+        if b == 100 && b2 == 104 { return (2, 1, "ধ", "") }
+        if (b == 112 || b == 80) && b2 == 104 { return (2, 1, "ফ", "") }
+        if (b == 98 || b == 66) && b2 == 104 { return (2, 1, "ভ", "") }
+        if b == 83 && b2 == 104 { return (2, 1, "ষ", "") }
+        if b == 115 && b2 == 104 { return (2, 1, "শ", "") }
+        if b == 82 && b2 == 104 { return (2, 1, "ঢ়", "") }
+        if b == 103 && b2 == 103 { return (2, 1, "জ্ঞ", "") }
+        if b == 107 && b2 == 120 { return (2, 1, "ক্ষ", "") }
+        if b == 79 && b2 == 73 { return (2, 2, "ঐ", "ৈ") }
+        if b == 79 && b2 == 85 { return (2, 2, "ঔ", "ৌ") }
+        if b == 101 && b2 == 101 { return (2, 2, "ঈ", "ী") }
+        if b == 111 && b2 == 111 { return (2, 2, "উ", "ু") }
+        if b == 97 && b2 == 97 { return (2, 2, "আ", "া") }
+    }
+    if b >= 48 && b <= 57 {
+        return (1, 0, cp_str(0x09E6 + (b - 48).to_u64()), "")
+    }
+    if b == 96 { return (1, 4, "", "") }
+    if b == 94 { return (1, 3, "ঁ", "") }
+    if b == 58 { return (1, 3, "ঃ", "") }
+    if b == 46 { return (1, 0, "।", "") }
+    if b == 36 { return (1, 0, "৳", "") }
+    if b == 111 { return (1, 2, "অ", "") }
+    if b == 79 { return (1, 2, "ও", "ো") }
+    if b == 97 || b == 65 { return (1, 2, "আ", "া") }
+    if b == 105 { return (1, 2, "ই", "ি") }
+    if b == 73 { return (1, 2, "ঈ", "ী") }
+    if b == 117 { return (1, 2, "উ", "ু") }
+    if b == 85 { return (1, 2, "ঊ", "ূ") }
+    if b == 101 || b == 69 { return (1, 2, "এ", "ে") }
+    if b == 107 || b == 75 || b == 113 || b == 81 {
         return (1, 1, "ক", "")
     }
-    if one == "g" || one == "G" { return (1, 1, "গ", "") }
-    if one == "c" || one == "C" { return (1, 1, "চ", "") }
-    if one == "j" { return (1, 1, "জ", "") }
-    if one == "J" { return (1, 1, "জ়", "") }
-    if one == "T" { return (1, 1, "ট", "") }
-    if one == "D" { return (1, 1, "ড", "") }
-    if one == "N" { return (1, 1, "ণ", "") }
-    if one == "t" { return (1, 1, "ত", "") }
-    if one == "d" { return (1, 1, "দ", "") }
-    if one == "n" { return (1, 1, "ন", "") }
-    if one == "p" || one == "P" { return (1, 1, "প", "") }
-    if one == "f" || one == "F" { return (1, 1, "ফ", "") }
-    if one == "b" || one == "B" { return (1, 1, "ব", "") }
-    if one == "v" || one == "V" { return (1, 1, "ভ", "") }
-    if one == "m" || one == "M" { return (1, 1, "ম", "") }
-    if one == "z" { return (1, 1, "য", "") }
-    if one == "Z" { return (1, 6, "্য", "") }
-    if one == "r" { return (1, 1, "র", "") }
-    if one == "l" || one == "L" { return (1, 1, "ল", "") }
-    if one == "S" { return (1, 1, "শ", "") }
-    if one == "s" { return (1, 1, "স", "") }
-    if one == "h" || one == "H" { return (1, 1, "হ", "") }
-    if one == "R" { return (1, 1, "ড়", "") }
-    if one == "y" || one == "Y" { return (1, 8, "য়", "") }
-    if one == "w" || one == "W" { return (1, 7, "ও", "") }
-    if one == "x" || one == "X" { return (1, 1, "ক্স", "") }
-    // Passthrough: one whole character (ASCII or UTF-8 sequence).
-    let n: u64 = if b >= 240 { 4 } else if b >= 224 { 3 } else if b >= 192 { 2 } else { 1 }
-    let end = if i + n <= s.len() { i + n } else { s.len() }
-    (end - i, 0, s[i..end].clone(), "")
+    if b == 103 || b == 71 { return (1, 1, "গ", "") }
+    if b == 99 || b == 67 { return (1, 1, "চ", "") }
+    if b == 106 { return (1, 1, "জ", "") }
+    if b == 74 { return (1, 1, "জ়", "") }
+    if b == 84 { return (1, 1, "ট", "") }
+    if b == 68 { return (1, 1, "ড", "") }
+    if b == 78 { return (1, 1, "ণ", "") }
+    if b == 116 { return (1, 1, "ত", "") }
+    if b == 100 { return (1, 1, "দ", "") }
+    if b == 110 { return (1, 1, "ন", "") }
+    if b == 112 || b == 80 { return (1, 1, "প", "") }
+    if b == 102 || b == 70 { return (1, 1, "ফ", "") }
+    if b == 98 || b == 66 { return (1, 1, "ব", "") }
+    if b == 118 || b == 86 { return (1, 1, "ভ", "") }
+    if b == 109 || b == 77 { return (1, 1, "ম", "") }
+    if b == 122 { return (1, 1, "য", "") }
+    if b == 90 { return (1, 6, "্য", "") }
+    if b == 114 { return (1, 1, "র", "") }
+    if b == 108 || b == 76 { return (1, 1, "ল", "") }
+    if b == 83 { return (1, 1, "শ", "") }
+    if b == 115 { return (1, 1, "স", "") }
+    if b == 104 || b == 72 { return (1, 1, "হ", "") }
+    if b == 82 { return (1, 1, "ড়", "") }
+    if b == 121 || b == 89 { return (1, 8, "য়", "") }
+    if b == 119 || b == 87 { return (1, 7, "ও", "") }
+    if b == 120 || b == 88 { return (1, 1, "ক্স", "") }
+    // Passthrough: one ASCII character.
+    (1, 0, s[i..i + 1].clone(), "")
 }
 
 fn is_velar(text: str) -> bool {
@@ -270,8 +300,9 @@ pub fn transliterate_raw(s: str) -> str {
         let text = tok.2
         let kar = tok.3
         let next_i = i + tlen
-        let next_kind: u64 = if next_i < s.len() { match_at(s, next_i).1 } else { 99 }
-        let next_text = if next_i < s.len() { match_at(s, next_i).2 } else { "" }
+        let ntok: (u64, u64, str, str) = if next_i < s.len() { match_at(s, next_i) } else { (0, 99, "", "") }
+        let next_kind = ntok.1
+        let next_text = ntok.2.clone()
         // Vowel + backtick forces the kar form.
         if kind == 2 && next_i < s.len() && s.byte(next_i) == 96 {
             out.push(kar)
@@ -534,7 +565,20 @@ fn transliterate_impl(s: str, rules: Autocorrect) -> str {
         }
         let n: u64 = if b >= 240 { 4 } else if b >= 224 { 3 } else if b >= 192 { 2 } else { 1 }
         let end = if i + n <= s.len() { i + n } else { s.len() }
-        out.push(transliterate_raw(s[i..end]))
+        // Fast path for separators (v0.2.0): digits and danda
+        // convert directly; every other separator passes
+        // through unchanged, exactly as the old per-character
+        // transliterate_raw call produced.
+        if b >= 48 && b <= 57 {
+            std.text.push_char(
+                mut out,
+                std.text.Char((0x09E6 + (b - 48).to_u64()).to_u32()),
+            )
+        } else if b == 46 {
+            out.push("।")
+        } else {
+            out.push(s[i..end])
+        }
         i = end
     }
     out

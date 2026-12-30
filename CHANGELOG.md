@@ -4,6 +4,72 @@ All notable changes to Okhor are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/), semantic
 versioning.
 
+## [0.2.0] — 2026-12-30
+
+Architecture and performance release. Tag `v0.2.0`.
+Toolchain pinned to Blood 0.0.27 (installed and verified
+green on this code; see `docs/ARCHITECTURE.md`). Public API
+is backward compatible — additions only, plus two
+documented behaviour refinements under Added. All
+behaviour is locked by a 124-case golden corpus captured
+from 0.1.1 (transliterate/transliterate_raw/spell outputs
+byte-identical).
+
+### Added
+
+- Incremental IME session API (`src/session.blood`):
+  `session_new`, `session_new_layout`, `session_set_layout`,
+  `session_feed`, `session_backspace`, `session_commit`,
+  `session_reset`, `session_composition`, `session_input`,
+  `session_layout`, `session_candidates`. Key-by-key
+  phonetic typing equals `transliterate(whole)` at every
+  prefix.
+- Grapheme-cluster helpers: `drop_last_grapheme`,
+  `last_grapheme_len` (ক্ষ, স্ত্র, কি, র্ক are single
+  clusters; session backspace never splits one).
+- Ranked weighted candidates: `candidates(input) ->
+  Vec<(str, u64)>` with documented score bands;
+  `suggest` is now its top-8 wrapper. Near-miss tails in
+  `suggest` are frequency-ordered (hand-set word weights)
+  instead of pure dictionary order — first elements and
+  all previous test expectations unchanged.
+- Morphology by rule: `is_in_dictionary` recognises roots
+  plus up to two common suffixes (গুলো, দের, কে, তে, ের,
+  র, থেকে, খানা, টা...), and `candidates` generates
+  root+suffix forms once typing passes the root spelling.
+- Benchmarks (`benches/okhor_bench_tests.blood`, `blood bench`)
+  and `docs/ARCHITECTURE.md` (layers, complexity table,
+  measured before/after numbers, research grounding).
+
+### Changed (internals, behaviour locked by golden corpus)
+
+- Indexed dictionary: sorted tables + binary search for
+  autocorrect/dictionary/reverse-spelling prefix ranges
+  (generated index tables in `src/dictionary.blood`),
+  replacing linear scans and per-call reverse-phonetic
+  recomputation in `suggest`.
+- Single-pass phonetic tokenizer: first-byte dispatch
+  instead of slice-and-compare per token; lookahead token
+  computed once; separator fast paths in `transliterate`.
+- `normalize_typing` runs its four automation passes over
+  one codepoint vector and builds the output string once.
+- `convert_keys` resolves the layout once per call;
+  `bangla_to_phonetic` caches kar lookups.
+- Measured on this VPS (Blood 0.0.27, median ns/iter,
+  v0.1.1 -> v0.2.0): transliterate −66%, transliterate_raw
+  −70%, suggest −77%, spell_suggestions −57%,
+  normalize_typing −83%, bangla_to_phonetic −18%,
+  convert_keys −21%, tail lookups −70%. See
+  `docs/ARCHITECTURE.md` for the full table and method.
+
+### Known limitations
+
+- Still a library/engine only: no OS IME shell, GUI,
+  layout editor, or Unicode<->Bijoy (roadmap). The
+  embedded dictionary remains 184 original roots (+142
+  autocorrect entries); morphology expands recognition by
+  rule, not coverage of arbitrary vocabulary.
+
 ## [0.1.1] — 2026-12-30
 
 Consumer fix release. Tag `v0.1.1`.

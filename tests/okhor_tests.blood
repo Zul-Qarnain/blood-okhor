@@ -287,7 +287,7 @@ test "digits and helpers" {
     assert okhor.to_ascii_digits("সাল ২০২৬") == "সাল 2026"
     assert okhor.contains_bangla("ami আমি")
     assert !okhor.contains_bangla("ami")
-    assert okhor.version() == "0.1.1"
+    assert okhor.version() == "0.2.0"
     assert okhor.phonetic_scheme().len() >= 50
 }
 
@@ -358,4 +358,387 @@ test "passthrough and empty" {
     assert okhor.transliterate_raw("আমি") == "আমি"
     assert okhor.bangla_to_phonetic("") == ""
     assert okhor.bangla_to_phonetic("hello") == "hello"
+}
+
+test "golden corpus v0.1.1 lock" {
+    assert okhor.transliterate("ami") == "আমি"
+    assert okhor.transliterate_raw("ami") == "আমি"
+    assert okhor.transliterate("bangla") == "বাংলা"
+    assert okhor.transliterate_raw("bangla") == "বাংলা"
+    assert okhor.transliterate("kemon acho") == "কেমন আছো"
+    assert okhor.transliterate_raw("kemon acho") == "কেমন আছো"
+    assert okhor.transliterate("dhonnobad") == "ধন্যবাদ"
+    assert okhor.transliterate_raw("dhonnobad") == "ধন্নবাদ"
+    assert okhor.transliterate("bhalobasha") == "ভালোবাসা"
+    assert okhor.transliterate_raw("bhalobasha") == "ভালবাশা"
+    assert okhor.transliterate("krishno") == "কৃষ্ণ"
+    assert okhor.transliterate_raw("krishno") == "ক্রিশ্ন"
+    assert okhor.transliterate("okkhor") == "অক্ষর"
+    assert okhor.transliterate_raw("okkhor") == "অক্ষর"
+    assert okhor.transliterate("okhor") == "অক্ষর"
+    assert okhor.transliterate_raw("okhor") == "অখর"
+    assert okhor.transliterate("kormo") == "কর্ম"
+    assert okhor.transliterate_raw("kormo") == "কর্ম"
+    assert okhor.transliterate("bybohar") == "ব্যবহার"
+    assert okhor.transliterate_raw("bybohar") == "ব্যবহার"
+    assert okhor.transliterate("bishwo") == "বিশ্ব"
+    assert okhor.transliterate_raw("bishwo") == "বিশ্ব"
+    assert okhor.transliterate("facebook") == "ফেসবুক"
+    assert okhor.transliterate_raw("facebook") == "ফাচেবুক"
+    assert okhor.transliterate("download") == "ডাউনলোড"
+    assert okhor.transliterate_raw("download") == "দওন্লআদ"
+    assert okhor.transliterate("computer") == "কম্পিউটার"
+    assert okhor.transliterate_raw("computer") == "চম্পুতের"
+    assert okhor.transliterate("ek`i") == "একই"
+    assert okhor.transliterate_raw("ek`i") == "একই"
+    assert okhor.transliterate("du:kho") == "দুঃখ"
+    assert okhor.transliterate_raw("du:kho") == "দুঃখো"
+    assert okhor.transliterate("ca^d") == "চাঁদ"
+    assert okhor.transliterate_raw("ca^d") == "চাঁদ"
+    assert okhor.transliterate("2026") == "২০২৬"
+    assert okhor.transliterate_raw("2026") == "২০২৬"
+    assert okhor.transliterate("Ami Bangla") == "আমি বাংলা"
+    assert okhor.transliterate_raw("Ami Bangla") == "আমি বাংলা"
+    assert okhor.transliterate("strI") == "স্ত্রী"
+    assert okhor.transliterate_raw("strI") == "স্ত্রী"
+    assert okhor.transliterate("kkhoma") == "ক্ষমা"
+    assert okhor.transliterate_raw("kkhoma") == "ক্ষমা"
+    assert okhor.transliterate("biggan") == "বিজ্ঞান"
+    assert okhor.transliterate_raw("biggan") == "বিজ্ঞান"
+    assert okhor.transliterate("lokkhmi") == "লক্ষ্মী"
+    assert okhor.transliterate_raw("lokkhmi") == "লক্ষ্মি"
+    assert okhor.transliterate("brishti") == "বৃষ্টি"
+    assert okhor.transliterate_raw("brishti") == "ব্রিশ্তি"
+    assert okhor.transliterate("orrko") == "অর্ক"
+    assert okhor.transliterate_raw("orrko") == "অর্ক"
+    assert okhor.transliterate("ortho") == "অর্থ"
+    assert okhor.transliterate_raw("ortho") == "অর্থ"
+    assert okhor.transliterate("ka ki kI ku kU ke kOI kO kOU") == "কা কি কী কু কূ কে কৈ কো কৌ"
+    assert okhor.transliterate_raw("ka ki kI ku kU ke kOI kO kOU") == "কা কি কী কু কূ কে কৈ কো কৌ"
+    assert okhor.transliterate("osthir") == "অস্থির"
+    assert okhor.transliterate_raw("osthir") == "অস্থির"
+    assert okhor.transliterate("shikkhok") == "শিক্ষক"
+    assert okhor.transliterate_raw("shikkhok") == "শিক্ষক"
+    assert okhor.transliterate("proshno") == "প্রশ্ন"
+    assert okhor.transliterate_raw("proshno") == "প্রশ্ন"
+    assert okhor.transliterate("iccha") == "ইচ্ছা"
+    assert okhor.transliterate_raw("iccha") == "ইচ্ছা"
+    assert okhor.transliterate("shubho shokal") == "শুভ সকাল"
+    assert okhor.transliterate_raw("shubho shokal") == "শুভো শকাল"
+    assert okhor.transliterate("bangladesh") == "বাংলাদেশ"
+    assert okhor.transliterate_raw("bangladesh") == "বাংলাদেশ"
+    assert okhor.transliterate("dhaka") == "ঢাকা"
+    assert okhor.transliterate_raw("dhaka") == "ধাকা"
+    assert okhor.transliterate("Taka") == "টাকা"
+    assert okhor.transliterate_raw("Taka") == "টাকা"
+    assert okhor.transliterate("taka") == "টাকা"
+    assert okhor.transliterate_raw("taka") == "তাকা"
+    assert okhor.transliterate("Daka") == "ডাকা"
+    assert okhor.transliterate_raw("Daka") == "ডাকা"
+    assert okhor.transliterate("Nodi") == "নদী"
+    assert okhor.transliterate_raw("Nodi") == "ণদি"
+    assert okhor.transliterate("Shokal") == "সকাল"
+    assert okhor.transliterate_raw("Shokal") == "ষকাল"
+    assert okhor.transliterate("shokal") == "সকাল"
+    assert okhor.transliterate_raw("shokal") == "শকাল"
+    assert okhor.transliterate("sokal") == "সকাল"
+    assert okhor.transliterate_raw("sokal") == "সকাল"
+    assert okhor.transliterate("Rong") == "ড়ং"
+    assert okhor.transliterate_raw("Rong") == "ড়ং"
+    assert okhor.transliterate("rong") == "রং"
+    assert okhor.transliterate_raw("rong") == "রং"
+    assert okhor.transliterate("maya") == "মায়া"
+    assert okhor.transliterate_raw("maya") == "মায়া"
+    assert okhor.transliterate("doy") == "দয়"
+    assert okhor.transliterate_raw("doy") == "দয়"
+    assert okhor.transliterate("hoy") == "হয়"
+    assert okhor.transliterate_raw("hoy") == "হয়"
+    assert okhor.transliterate("samia") == "সামিয়া"
+    assert okhor.transliterate_raw("samia") == "সামিয়া"
+    assert okhor.transliterate("yahoo") == "ইয়াহু"
+    assert okhor.transliterate_raw("yahoo") == "ইয়াহু"
+    assert okhor.transliterate("niyom") == "নিয়ম"
+    assert okhor.transliterate_raw("niyom") == "নিয়ম"
+    assert okhor.transliterate("udwayI") == "উদ্বায়ী"
+    assert okhor.transliterate_raw("udwayI") == "উদ্বায়ী"
+    assert okhor.transliterate("golpo") == "গল্প"
+    assert okhor.transliterate_raw("golpo") == "গল্প"
+    assert okhor.transliterate("dhormo") == "ধর্ম"
+    assert okhor.transliterate_raw("dhormo") == "ধর্ম"
+    assert okhor.transliterate("onggo") == "অঙ্গ"
+    assert okhor.transliterate_raw("onggo") == "অঙ্গ"
+    assert okhor.transliterate("songgo") == "সঙ্গ"
+    assert okhor.transliterate_raw("songgo") == "সঙ্গ"
+    assert okhor.transliterate("podma") == "পদ্মা"
+    assert okhor.transliterate_raw("podma") == "পদ্মা"
+    assert okhor.transliterate("brahmoN") == "ব্রাহ্মণ"
+    assert okhor.transliterate_raw("brahmoN") == "ব্রাহ্মণ"
+    assert okhor.transliterate("onek") == "অনেক"
+    assert okhor.transliterate_raw("onek") == "অনেক"
+    assert okhor.transliterate("amar") == "আমার"
+    assert okhor.transliterate_raw("amar") == "আমার"
+    assert okhor.transliterate("iti") == "ইতি"
+    assert okhor.transliterate_raw("iti") == "ইতি"
+    assert okhor.transliterate("Igol") == "ঈগল"
+    assert okhor.transliterate_raw("Igol") == "ঈগল"
+    assert okhor.transliterate("ujan") == "উজান"
+    assert okhor.transliterate_raw("ujan") == "উজান"
+    assert okhor.transliterate("bujhi") == "বুঝি"
+    assert okhor.transliterate_raw("bujhi") == "বুঝি"
+    assert okhor.transliterate("rriju") == "ঋজু"
+    assert okhor.transliterate_raw("rriju") == "ঋজু"
+    assert okhor.transliterate("emon") == "এমন"
+    assert okhor.transliterate_raw("emon") == "এমন"
+    assert okhor.transliterate("keno") == "কেন"
+    assert okhor.transliterate_raw("keno") == "কেনো"
+    assert okhor.transliterate("OIrabot") == "ঐরাবত"
+    assert okhor.transliterate_raw("OIrabot") == "ঐরাবত"
+    assert okhor.transliterate("OtoprOto") == "ওতপ্রোতো"
+    assert okhor.transliterate_raw("OtoprOto") == "ওতপ্রোতো"
+    assert okhor.transliterate("bOU") == "বৌ"
+    assert okhor.transliterate_raw("bOU") == "বৌ"
+    assert okhor.transliterate("boi") == "বই"
+    assert okhor.transliterate_raw("boi") == "বই"
+    assert okhor.transliterate("bou") == "বউ"
+    assert okhor.transliterate_raw("bou") == "বউ"
+    assert okhor.transliterate("krri") == "কৃ"
+    assert okhor.transliterate_raw("krri") == "কৃ"
+    assert okhor.transliterate("hrri") == "হৃ"
+    assert okhor.transliterate_raw("hrri") == "হৃ"
+    assert okhor.transliterate("t``") == "ৎ"
+    assert okhor.transliterate_raw("t``") == "ৎ"
+    assert okhor.transliterate("ami.") == "আমি।"
+    assert okhor.transliterate_raw("ami.") == "আমি।"
+    assert okhor.transliterate("ami, tumi!") == "আমি, তুমি!"
+    assert okhor.transliterate_raw("ami, tumi!") == "আমি, তুমি!"
+    assert okhor.transliterate("dam $500") == "দাম ৳৫০০"
+    assert okhor.transliterate_raw("dam $500") == "দাম ৳৫০০"
+    assert okhor.transliterate("10:30") == "১০:৩০"
+    assert okhor.transliterate_raw("10:30") == "১০:৩০"
+    assert okhor.transliterate("k,,k") == "ক্ক"
+    assert okhor.transliterate_raw("k,,k") == "ক্ক"
+    assert okhor.transliterate("ki? (ha)") == "কি? (হা)"
+    assert okhor.transliterate_raw("ki? (ha)") == "কি? (হা)"
+    assert okhor.transliterate("eki") == "একি"
+    assert okhor.transliterate_raw("eki") == "একি"
+    assert okhor.transliterate("ag`lano") == "আগলানো"
+    assert okhor.transliterate_raw("ag`lano") == "আগলানো"
+    assert okhor.transliterate("aglanO") == "আগ্লানো"
+    assert okhor.transliterate_raw("aglanO") == "আগ্লানো"
+    assert okhor.transliterate("ek`Ta") == "একটা"
+    assert okhor.transliterate_raw("ek`Ta") == "একটা"
+    assert okhor.transliterate("a`") == "া"
+    assert okhor.transliterate_raw("a`") == "া"
+    assert okhor.transliterate("i`") == "ি"
+    assert okhor.transliterate_raw("i`") == "ি"
+    assert okhor.transliterate("o`") == ""
+    assert okhor.transliterate_raw("o`") == ""
+    assert okhor.transliterate("ami.`") == "আমি."
+    assert okhor.transliterate_raw("ami.`") == "আমি."
+    assert okhor.transliterate("du:`kho") == "দু:খো"
+    assert okhor.transliterate_raw("du:`kho") == "দু:খো"
+    assert okhor.transliterate("ca cha chha ja jha") == "চা চা ছা জা ঝা"
+    assert okhor.transliterate_raw("ca cha chha ja jha") == "চা ছা ছা জা ঝা"
+    assert okhor.transliterate("kha gha tha dha pha bha") == "খা ঘা থা ধা ফা ভা"
+    assert okhor.transliterate_raw("kha gha tha dha pha bha") == "খা ঘা থা ধা ফা ভা"
+    assert okhor.transliterate("Tha Dha") == "ঠা ঢা"
+    assert okhor.transliterate_raw("Tha Dha") == "ঠা ঢা"
+    assert okhor.transliterate("fa va za") == "ফা ভা যা"
+    assert okhor.transliterate_raw("fa va za") == "ফা ভা যা"
+    assert okhor.transliterate("Ng") == "ঙ"
+    assert okhor.transliterate_raw("Ng") == "ঙ"
+    assert okhor.transliterate("NG") == "ঞ"
+    assert okhor.transliterate_raw("NG") == "ঞ"
+    assert okhor.transliterate("J") == "জ়"
+    assert okhor.transliterate_raw("J") == "জ়"
+    assert okhor.transliterate("onto") == "অন্ত"
+    assert okhor.transliterate_raw("onto") == "অন্ত"
+    assert okhor.transliterate("onko") == "অঙ্ক"
+    assert okhor.transliterate_raw("onko") == "অঙ্ক"
+    assert okhor.transliterate("ongko") == "অঙ্ক"
+    assert okhor.transliterate_raw("ongko") == "অঙ্ক"
+    assert okhor.transliterate("sombol") == "সম্বল"
+    assert okhor.transliterate_raw("sombol") == "সম্বল"
+    assert okhor.transliterate("protidin") == "প্রতিদিন"
+    assert okhor.transliterate_raw("protidin") == "প্রতিদিন"
+    assert okhor.transliterate("ami facebook e 2026 sale") == "আমি ফেসবুক এ ২০২৬ সালে"
+    assert okhor.transliterate_raw("ami facebook e 2026 sale") == "আমি ফাচেবুক এ ২০২৬ সালে"
+    assert okhor.transliterate("hello world") == "হ্যালো ওঅর্ল্দ"
+    assert okhor.transliterate_raw("hello world") == "হেল্ল ওঅর্ল্দ"
+    assert okhor.transliterate("Facebook") == "ফেসবুক"
+    assert okhor.transliterate_raw("Facebook") == "ফাচেবুক"
+    assert okhor.transliterate("ami 2026 sale") == "আমি ২০২৬ সালে"
+    assert okhor.transliterate_raw("ami 2026 sale") == "আমি ২০২৬ সালে"
+    assert okhor.transliterate("tumi kemon acho?") == "তুমি কেমন আছো?"
+    assert okhor.transliterate_raw("tumi kemon acho?") == "তুমি কেমন আছো?"
+    assert okhor.transliterate("shokal er roRod") == "সকাল এর রড়দ"
+    assert okhor.transliterate_raw("shokal er roRod") == "শকাল এর রড়দ"
+    assert okhor.transliterate("bhalo achi") == "ভালো আছি"
+    assert okhor.transliterate_raw("bhalo achi") == "ভালো আছি"
+    assert okhor.transliterate("ekta notun boi") == "এক্তা নতুন বই"
+    assert okhor.transliterate_raw("ekta notun boi") == "এক্তা নতুন বই"
+    assert okhor.transliterate("dhonnobad bondhu") == "ধন্যবাদ বন্ধু"
+    assert okhor.transliterate_raw("dhonnobad bondhu") == "ধন্নবাদ বন্ধু"
+    assert okhor.transliterate("ami abar asbo") == "আমি আবার আস্ব"
+    assert okhor.transliterate_raw("ami abar asbo") == "আমি আবার আস্ব"
+    assert okhor.transliterate("kalke dekha hobe") == "কালকে দেখা হবে"
+    assert okhor.transliterate_raw("kalke dekha hobe") == "কাল্কে দেখা হবে"
+    assert okhor.transliterate("100 taka dam") == "১০০ টাকা দাম"
+    assert okhor.transliterate_raw("100 taka dam") == "১০০ তাকা দাম"
+    assert okhor.transliterate("10:30 e") == "১০:৩০ এ"
+    assert okhor.transliterate_raw("10:30 e") == "১০:৩০ এ"
+    assert okhor.transliterate("Dhaka Bangladesh") == "ঢাকা বাংলাদেশ"
+    assert okhor.transliterate_raw("Dhaka Bangladesh") == "ঢাকা বাংলাদেশ"
+    assert okhor.transliterate("shanto nodi") == "শান্ত নদী"
+    assert okhor.transliterate_raw("shanto nodi") == "শান্ত নদি"
+    assert okhor.transliterate("chotto gram") == "ছত্ত গ্রাম"
+    assert okhor.transliterate_raw("chotto gram") == "ছত্ত গ্রাম"
+    assert okhor.transliterate("borho pahar") == "বর্হ পাহাড়"
+    assert okhor.transliterate_raw("borho pahar") == "বর্হ পাহার"
+    assert okhor.transliterate("sthir jol") == "স্থির জল"
+    assert okhor.transliterate_raw("sthir jol") == "স্থির জল"
+    assert okhor.transliterate("krishno chura") == "কৃষ্ণ ছুরা"
+    assert okhor.transliterate_raw("krishno chura") == "ক্রিশ্ন ছুরা"
+    assert okhor.transliterate("mrittu jibon") == "মৃত্যু জীবন"
+    assert okhor.transliterate_raw("mrittu jibon") == "ম্রিত্তু জিবন"
+    assert okhor.transliterate("swadhinota dibosh") == "স্বাধীনতা দিবশ"
+    assert okhor.transliterate_raw("swadhinota dibosh") == "স্বাধিনতা দিবশ"
+    assert okhor.transliterate("jatiyo songit") == "জাতীয় সংইত"
+    assert okhor.transliterate_raw("jatiyo songit") == "জাতিয়ো সংইত"
+    assert okhor.transliterate("porikkha folafol") == "পরীক্ষা ফলাফল"
+    assert okhor.transliterate_raw("porikkha folafol") == "পরিক্ষা ফলাফল"
+    assert okhor.transliterate("") == ""
+    assert okhor.transliterate_raw("") == ""
+}
+
+test "indexed lookups exhaustive" {
+    // Binary search must find every entry (proves the sorted
+    // index order matches Blood string ordering).
+    let entries = okhor.autocorrect_entries()
+    for i in 0..entries.len() {
+        assert (okhor.autocorrect_word(entries[i].0) ?? "") == entries[i].1
+    }
+    let words = okhor.dictionary_words()
+    for i in 0..words.len() {
+        assert okhor.is_in_dictionary(words[i])
+    }
+    assert !okhor.is_in_dictionary("বাংল")
+    assert !okhor.is_in_dictionary("zzzz")
+    assert okhor.autocorrect_word("zzzz").is_none()
+}
+
+test "candidates ranked scores" {
+    let c = okhor.candidates("bhalo")
+    assert c.len() >= 2
+    assert c[0].0 == "ভালো"
+    assert c[0].1 == 90000
+    assert c[0].1 > c[1].1
+    for i in 1..c.len() {
+        assert c[i - 1].1 >= c[i].1
+    }
+    let f = okhor.candidates("facebook")
+    assert f[0].0 == "ফেসবুক"
+    assert f[0].1 == 100000
+    assert okhor.candidates("").len() == 0
+    assert okhor.suggest("bhalo")[0] == "ভালো"
+    assert okhor.suggest("dhonno").contains("ধন্যবাদ")
+}
+
+test "morphology roots plus suffixes" {
+    // Roots built from the engine/dictionary itself so nukta
+    // codepoints (ড় U+09DC precomposed) match WORDS exactly.
+    let bari = okhor.transliterate_raw("baRi")
+    assert bari == okhor.dictionary_words()[24]
+    let barite = bari.clone()
+    barite.push("তে")
+    assert okhor.is_in_dictionary(barite)
+    let manush = "মানুষ"
+    let manushgulo = manush
+    manushgulo.push("গুলো")
+    assert okhor.is_in_dictionary(manushgulo)
+    let manushguloke = manushgulo.clone()
+    manushguloke.push("কে")
+    assert okhor.is_in_dictionary(manushguloke)
+    assert okhor.is_in_dictionary("বাংলার")
+    assert okhor.is_in_dictionary("বইগুলো")
+    assert okhor.is_in_dictionary("মানুষের")
+    assert !okhor.is_in_dictionary("বাংলাx")
+    assert okhor.spell_suggestions(barite).len() == 0
+    let c1 = okhor.candidates("manuShg")
+    let found1 = false
+    for i in 0..c1.len() {
+        if c1[i].0 == manushgulo { found1 = true }
+    }
+    assert found1
+    let c2 = okhor.candidates("baRit")
+    let found2 = false
+    for i in 0..c2.len() {
+        if c2[i].0 == barite { found2 = true }
+    }
+    assert found2
+}
+
+test "session incremental equals transliterate" {
+    let corpus = ["ami bangla bhalobashi", "kemon acho", "okkhor",
+        "strI", "kkhoma", "kormo", "bybohar", "bishwo", "ek`i",
+        "du:kho", "ca^d", "2026", "Ami Bangla", "dhonnobad",
+        "facebook", "shubho shokal", "ami.&tumi", "10:30 e"]
+    for w in 0..corpus.len() {
+        let word = corpus[w]
+        let s = okhor.session_new()
+        for i in 0..word.len() {
+            let got = okhor.session_feed(mut s, word[i..i + 1])
+            assert got == okhor.transliterate(word[0..i + 1])
+            assert okhor.session_composition(s) == got
+        }
+        assert okhor.session_composition(s) == okhor.transliterate(word)
+        assert okhor.session_input(s) == word
+    }
+    let s2 = okhor.session_new()
+    assert okhor.session_feed(mut s2, "ami") == "আমি"
+    assert okhor.session_candidates(s2).contains("আমি")
+}
+
+test "session layout backspace commit reset" {
+    let s = okhor.session_new_layout("probhat")
+    assert okhor.session_feed(mut s, "v") == "আ"
+    assert okhor.session_feed(mut s, "m") == "আম"
+    assert okhor.session_feed(mut s, "i") == "আমি"
+    assert okhor.session_backspace(mut s) == "আম"
+    assert okhor.session_input(s) == "vm"
+    okhor.session_set_layout(mut s, "phonetic")
+    assert okhor.session_layout(s) == "phonetic"
+    assert okhor.session_input(s) == "vm"
+    okhor.session_reset(mut s)
+    assert okhor.session_composition(s) == ""
+    assert okhor.session_feed(mut s, "ami") == "আমি"
+    assert okhor.session_commit(mut s) == "আমি"
+    assert okhor.session_input(s) == ""
+    assert okhor.session_composition(s) == ""
+    let u = okhor.session_new_layout("nope")
+    assert okhor.session_feed(mut u, "ami") == "ami"
+}
+
+test "grapheme cluster safety" {
+    assert okhor.drop_last_grapheme("ক্ষ") == ""
+    assert okhor.drop_last_grapheme("স্ত্রী") == ""
+    assert okhor.drop_last_grapheme("কি") == ""
+    assert okhor.drop_last_grapheme("র্ক") == ""
+    assert okhor.drop_last_grapheme("কর্ম") == "ক"
+    assert okhor.drop_last_grapheme("আমি") == "আ"
+    assert okhor.drop_last_grapheme("") == ""
+    assert okhor.last_grapheme_len("ক্ষ") == 9
+    assert okhor.last_grapheme_len("কি") == 6
+    assert okhor.last_grapheme_len("") == 0
+    // Session backspace never splits a cluster: raw "kkh"
+    // backspaces to "kk", whose composition ক্ক is whole.
+    let s = okhor.session_new()
+    assert okhor.session_feed(mut s, "kkh") == "ক্ষ"
+    assert okhor.session_backspace(mut s) == "ক্ক"
+    assert okhor.session_input(s) == "kk"
+    // Bangla fed directly drops as one cluster.
+    let s2 = okhor.session_new()
+    okhor.session_feed(mut s2, "ক্ষ")
+    okhor.session_backspace(mut s2)
+    assert okhor.session_input(s2) == ""
 }

@@ -1,0 +1,197 @@
+namespace okhor
+
+// Incremental IME session API (v0.2.0) and Bangla grapheme
+// helpers.
+//
+// A Session accumulates raw keystrokes and recomputes the
+// composition from them, which is what a keyboard shell
+// (IBus/TSF/downstream app) drives: feed one key, show
+// session_composition, offer session_candidates, backspace,
+// commit on word boundaries. Because the composition is
+// always recomputed from the raw input, it can never split
+// a conjunct or kar cluster mid-edit; backspace deletes the
+// last grapheme cluster of the raw input (for ASCII latin
+// keys that is exactly one key).
+//
+// Modes: layout "phonetic" (the default) composes with
+// `transliterate`; any fixed-layout name ("probhat", ...)
+// composes with `convert_keys_normalized`. Typing a whole
+// phonetic string key by key therefore equals
+// `transliterate(whole)` at every prefix (tested).
+
+fn is_combining_cp(cp: u64) -> bool {
+    is_bangla_kar_cp(cp) || cp == 0x0981 || cp == 0x0982
+        || cp == 0x0983 || cp == 0x09BC || cp == 0x200C || cp == 0x200D
+}
+
+fn cp_byte_len(cp: u64) -> u64 {
+    if cp < 128 { 1 } else if cp < 2048 { 2 } else if cp < 65536 { 3 } else { 4 }
+}
+
+// Start codepoint index of every grapheme cluster in
+// `points`. A cluster is a base character plus following
+// combining marks (kar signs, ং ঃ ঁ, nukta), with hasanta
+// (্) pulling the next consonant into the same cluster, so
+// ক্ষ, স্ত্র, কি and র্ক are each one cluster.
+fn grapheme_starts(points: Vec<u64>) -> Vec<u64> {
+    let starts = Vec.new<u64>()
+    let i: u64 = 0
+    while i < points.len() {
+        starts.push(i)
+        i = i + 1
+        loop {
+            if i >= points.len() { break }
+            let cp = points[i]
+            if cp == 0x09CD {
+                // Hasanta joins the following consonant.
+                if i + 1 < points.len()
+                    && is_bangla_consonant_cp(points[i + 1]) {
+                    i = i + 2
+                    continue
+                }
+                i = i + 1
+                continue
+            }
+            if is_combining_cp(cp) {
+                i = i + 1
+                continue
+            }
+            break
+        }
+    }
+    starts
+}
+
+/// Byte length of the last grapheme cluster in `s`
+/// (0 for ""). `last_grapheme_len("ক্ষ")` is the byte length
+/// of ক্ষ; `last_grapheme_len("কি")` covers ক + ি together.
+pub fn last_grapheme_len(s: str) -> u64 {
+    if s == "" { return 0 }
+    let points = cps(s)
+    let starts = grapheme_starts(points)
+    let last = starts[starts.len() - 1]
+    let n: u64 = 0
+    for i in last..points.len() {
+        n = n + cp_byte_len(points[i])
+    }
+    n
+}
+
+/// `s` without its last grapheme cluster.
+/// `drop_last_grapheme("কর্ম")` is "ক" (র্ক is one cluster),
+/// `drop_last_grapheme("ক্ষ")` is "", and
+/// `drop_last_grapheme("আমি")` is "আ".
+pub fn drop_last_grapheme(s: str) -> str {
+    if s == "" { return "" }
+    let points = cps(s)
+    let starts = grapheme_starts(points)
+    str_of(points, 0, starts[starts.len() - 1])
+}
+
+/// One incremental IME session: raw keystrokes plus the
+/// active mode ("phonetic" or a fixed-layout name). Create
+/// with `session_new` / `session_new_layout`, drive with
+/// `session_feed`, `session_backspace`, `session_commit`,
+/// `session_reset`.
+pub struct Session {
+    input: str
+    layout: str
+}
+
+/// A new session in Avro Phonetic mode.
+pub fn session_new() -> Session {
+    Session { input: "", layout: "phonetic" }
+}
+
+/// A new session in a fixed layout ("probhat", "national",
+/// "munir-optima", "avro-easy", "bornona"). Unknown names
+/// pass input through unchanged, like `convert_keys`.
+pub fn session_new_layout(layout: str) -> Session {
+    Session { input: "", layout: layout.clone() }
+}
+
+/// Switch mode: "phonetic" for Avro Phonetic, else a fixed
+/// layout name. The raw input is kept (recomposed in the
+/// new mode); use `session_reset` to clear it.
+pub fn session_set_layout(mut s: Session, layout: str) {
+    s.layout = layout.clone()
+}
+
+/// The active mode name ("phonetic" or a layout name).
+pub fn session_layout(s: Session) -> str {
+    s.layout.clone()
+}
+
+/// The raw keystrokes accumulated so far.
+pub fn session_input(s: Session) -> str {
+    s.input.clone()
+}
+
+/// The current Bangla composition of the raw input:
+/// `transliterate` in phonetic mode,
+/// `convert_keys_normalized` in a fixed layout.
+pub fn session_composition(s: Session) -> str {
+    if s.layout == "phonetic" {
+        transliterate(s.input)
+    } else {
+        convert_keys_normalized(s.layout, s.input)
+    }
+}
+
+fn last_word(s: str) -> str {
+    let bytes: [u8] = s
+    let at: u64 = 0
+    for i in 0..bytes.len() {
+        if bytes[i] == 32 || bytes[i] == 10 {
+            at = i + 1
+        }
+    }
+    s[at..s.len()].clone()
+}
+
+/// Ranked candidates for the word being typed: in phonetic
+/// mode the texts of `candidates(last_word)`, highest first;
+/// in a fixed layout the spell suggestions for the last
+/// composed Bangla word.
+pub fn session_candidates(s: Session) -> Vec<str> {
+    if s.layout == "phonetic" {
+        let ranked = candidates(last_word(s.input))
+        let out = Vec.new<str>()
+        for i in 0..ranked.len() {
+            if out.len() >= 8 { break }
+            out.push(ranked[i].0.clone())
+        }
+        out
+    } else {
+        spell_suggestions(last_word(session_composition(s)))
+    }
+}
+
+/// Feed one key (a single character, or a whole string)
+/// and return the new composition.
+pub fn session_feed(mut s: Session, key: str) -> str {
+    s.input.push(key)
+    session_composition(s)
+}
+
+/// Delete the last grapheme cluster of the raw input and
+/// return the new composition. For latin keys this removes
+/// one key; for Bangla text fed directly it removes a
+/// whole conjunct/kar cluster, never half of one.
+pub fn session_backspace(mut s: Session) -> str {
+    s.input = drop_last_grapheme(s.input)
+    session_composition(s)
+}
+
+/// Commit the current composition as final text and clear
+/// the session input (the layout/mode is kept).
+pub fn session_commit(mut s: Session) -> str {
+    let text = session_composition(s)
+    s.input = ""
+    text
+}
+
+/// Clear the raw input, keeping the mode.
+pub fn session_reset(mut s: Session) {
+    s.input = ""
+}

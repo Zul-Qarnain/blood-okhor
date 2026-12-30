@@ -1,0 +1,231 @@
+# Okhor architecture (0.2.0)
+
+Okhor is a pure-Blood, capability-free (`caps: []`) Bangla
+input-method *engine*: Avro Phonetic transliteration, five
+fixed keyboard layouts, typing automation, suggestions /
+autocorrect / spell-check, reverse phonetic, and (new in
+0.2.0) an incremental IME session API. It contains no OS
+IME shell, GUI, or layout editor — a downstream shell
+(IBus/TSF/CLI/app) declares its own caps and calls this
+library (see `docs/ROADMAP.md`).
+
+## Layers
+
+```
+  downstream shell (not in this package: IBus / TSF / CLI / GUI)
+        |  declares caps, calls the public API below
+        v
+  src/session.blood     incremental IME sessions: feed / backspace /
+                        commit / reset / set_layout, grapheme helpers
+        |
+  +------------------+  +---------------------+  +----------------+
+  | src/okhor.blood  |  | src/dictionary.blood|  | src/layouts.   |
+  | phonetic engine: |  | roots + autocorrect,|  | blood          |
+  | first-byte       |  | indexed lookups,    |  | five fixed     |
+  | token dispatch,  |  | candidates/suggest, |  | layouts,       |
+  | word autocorrect |  | spell-check,        |  | key conversion |
+  +------------------+  +---------------------+  +----------------+
+        |                       |                        |
+        +-----------+-----------+------------------------+
+                    v
+  src/automation.blood   codepoint passes: reph -> kar-join ->
+                         vowel-form -> chandrabindu (fused in
+                         normalize_typing, one string build)
+  src/reverse.blood      Bangla -> Latin phonetic (also feeds the
+                         dictionary's reverse-spelling index)
+```
+
+All five files share namespace `okhor`; there is no global
+mutable state. Every public function is a pure function of
+its arguments (sessions carry their own raw input), which
+is what makes the incremental-equals-whole property below
+testable.
+
+## Data structures (v0.2.0)
+
+- **Phonetic tokenizer** (`okhor.blood`): first-byte dispatch
+  on the raw ASCII bytes. 3-byte tokens (`t```, `chh`, `kkh`,
+  `rri`), then 2-byte tokens, then digits, then 1-byte
+  tokens — the same precedence as v0.1.1's slice-and-compare
+  table, token for token (locked by a 124-case golden
+  corpus captured from v0.1.1). The lookahead token is
+  computed once per step, not twice.
+- **Sorted index tables** (`dictionary.blood`, generated
+  offline from the hand-written roots — see the comment
+  block above `WORD_REV`):
+  - `WORD_SORTED`: permutation of the 184 roots in codepoint
+    order -> `dict_exact` by binary search.
+  - `AUTO_SORTED`: permutation of the 142 autocorrect keys
+    -> `autocorrect_word` by binary search.
+  - `WORD_REV` / `WORD_REV_SORTED`: each root's
+    reverse-phonetic spelling (captured from
+    `bangla_to_phonetic`) and its sorted permutation ->
+    prefix-range lookup by binary search. This replaces
+    v0.1.1's per-call `bangla_to_phonetic(word)` recompute
+    for every dictionary word on every `suggest` call.
+  - `WORD_WEIGHT[184]`: hand-set frequency tiers (90
+    everyday core, 55 common, 40 default, 18 rare, plus a
+    few overrides) used to rank dictionary candidates.
+  - `WORD_CP_LEN` / `WORD_REV_CP_LEN`: codepoint lengths,
+    so edit-distance scans skip length-incompatible words
+    without allocating.
+- **Prefix buckets**: candidates whose key/reverse-spelling
+  starts with the input form a contiguous range in the
+  sorted tables; the range start is a binary search and the
+  (small) bucket is restored to table order when order
+  matters. This is the array-based equivalent of a prefix
+  trie for a 184/142-entry table: no pointer chasing, the
+  whole index is a handful of `const` arrays.
+- **Morphology by rule**: `STRIP_SUFFIXES` (গুলো থেকে খানা
+  গুলি দের কে তে ের টা র) are stripped (up to two) in
+  `is_in_dictionary`; `GEN_SUFFIX_*` (গুলো গুলি দের কে তে র)
+  generate root+suffix forms in `candidates` once the
+  typist has typed past the root spelling. Effective
+  vocabulary is therefore roots × suffixes without copying
+  any corpus. Limits are documented in `dictionary.blood`:
+  the stem must itself be a listed root (oblique pronoun
+  stems like আমা- are not recognised), and generated forms
+  are heuristic suggestions.
+- **Grapheme clusters** (`session.blood`): a cluster is a
+  base character plus following combining marks (kar signs,
+  ং ঃ ঁ, nukta), with hasanta (্) pulling the next
+  consonant in, so ক্ষ, স্ত্র, কি, র্ক are single clusters.
+  `drop_last_grapheme` / `last_grapheme_len` operate on
+  whole clusters.
+- **Session**: raw keystrokes + mode. Composition is
+  recomputed from the raw input on every key (`transliterate`
+  in phonetic mode, `convert_keys_normalized` in a fixed
+  layout), so key-by-key typing equals whole-string
+  conversion at every prefix by construction, and
+  backspace (which drops the last grapheme of the raw
+  input) can never split a Bangla cluster in the output.
+  Cost is O(input) per keystroke — word-scale inputs, fine
+  for an IME preview; a future shell can cache prefixes.
+
+## Ranked candidates
+
+`candidates(input) -> Vec<(str, u64)>` (at most 16, highest
+score first) and `suggest(input)` is its top-8 texts.
+Score bands: exact autocorrect 100000; `transliterate`
+90000; `transliterate_raw` 80000; dictionary prefix
+70000 + 20·weight − index; autocorrect-key prefix
+60200 − index; near-miss reverse spellings (edit ≤ 2)
+40000 − 1000·distance + 5·weight − index; generated
+root+suffix 30000 + 20·weight − index. One honest change
+from v0.1.1: near-miss tails in `suggest` are now ordered
+by frequency weight instead of pure dictionary order
+(first elements and all existing test expectations are
+unchanged; verified against a v0.1.1 golden capture).
+
+## Complexity: v0.1.1 -> v0.2.0
+
+| Operation | v0.1.1 | v0.2.0 |
+|---|---|---|
+| `autocorrect_word` | O(142) string compares | O(log 142) ≈ 8 byte-compares |
+| `is_in_dictionary` (exact) | O(184) | O(log 184) ≈ 8 (+ bounded suffix strips) |
+| `suggest` dictionary prefix | O(184) × `bangla_to_phonetic` recompute | binary search + bucket scan |
+| `suggest` near-miss | O(184) full edit distances on recomputed spellings | length-filtered, bounded edit distance (early exit) on stored spellings |
+| `spell_suggestions` | O(184) full edit distances | length-filtered bounded edit distance |
+| `transliterate_raw` per token | ~40 slice+compare steps, lookahead computed twice | first-byte dispatch, lookahead once |
+| `normalize_typing` | 4 passes, 4 string builds | 4 codepoint passes, 1 string build |
+| `convert_keys` per key | layout-name compares per key | layout resolved once per call |
+
+## Measured performance
+
+Method: `blood bench benches/okhor_bench_tests.blood` (-O3,
+median ns/iter) on this VPS, Blood **0.0.27** for both
+sides — v0.1.1 code (`fd7b668`, in a git worktree) vs
+v0.2.0 code, same bench file, paragraph = one phonetic /
+Bangla sentence repeated 200×. Runs under Blood 0.0.26
+showed the same ordering. Raw `blood bench` output is
+reproducible with `--save`/`--compare`. The bench file is
+named `*_tests.blood` so it lands in the test batch:
+a plain `.blood` bench file breaks external consumers
+(`std.perf.Bencher` service wiring is refused in fetched
+`caps: []` packages — caught by a real git-dependency
+consumer check and fixed before release).
+
+| Benchmark | v0.1.1 ns/iter | v0.2.0 ns/iter | Change |
+|---|---:|---:|---:|
+| transliterate (paragraph) | 1,062,010 | 362,803 | −66% (2.9×) |
+| transliterate_raw (paragraph) | 2,715,764 | 802,926 | −70% (3.4×) |
+| suggest | 7,836,625 | 1,774,527 | −77% (4.4×) |
+| spell_suggestions | 3,070,997 | 1,317,284 | −57% (2.3×) |
+| normalize_typing | 1,111,641 | 185,260 | −83% (6.0×) |
+| bangla_to_phonetic | 248,299 | 202,591 | −18% (1.2×) |
+| convert_keys (5 layouts) | 10,498 | 8,247 | −21% |
+| autocorrect_word/is_in_dictionary | 7,271 | 4,871 | −33% (1.5×) |
+| autocorrect/dict tail+miss lookups | 31,117 | 9,188 | −70% (3.4×) |
+
+Honest notes: `bangla_to_phonetic` and `convert_keys`
+improved only modestly (their hot loops were already
+byte/codepoint scans; the gains are cached kar lookups
+and resolve-layout-once). The tail-lookup bench exists
+because the original autocorrect bench hits early table
+entries (where a linear scan is accidentally fast);
+binary search wins everywhere else and at any larger
+table size.
+
+Behaviour lock: a 124-case golden corpus (transliterate +
+transliterate_raw) and spell-suggestion outputs captured
+from v0.1.1 are byte-identical in v0.2.0; `suggest` first
+elements are unchanged (only frequency-ordered tails
+moved, see above). The golden corpus is a committed test
+(`golden corpus v0.1.1 lock`).
+
+## Research grounding
+
+Design lessons applied (ideas only; no paper text or code
+copied):
+
+- Hellsten et al., 2017, *Transliterated mobile keyboard
+  input via weighted finite-state transducers* (Google):
+  transliteration as weighted transduction. Okhor models
+  typing as a deterministic token machine with weighted
+  candidates (`candidates` scores), optimised offline
+  (generated index tables) rather than per keystroke.
+- Abdullah, Islam & Khan (BRAC), error-tolerant
+  finite-state recognizer + string-pattern-similarity
+  Bangla spell-checker: finite-state (here: sorted-table)
+  dictionary lookup, error-pattern statistics kept small —
+  bounded edit distance with length filtering, small
+  suggestion lists (8).
+- Sarker et al., 2020, Bangla word completion with Trie +
+  LSTM + N-gram: prefix retrieval for completion. Okhor
+  uses sorted-array prefix ranges (the trie-equivalent for
+  this table size) + hand-set frequency weights; no neural
+  model (size/caps budget).
+- Majumder, 2025 (BRAC thesis), rule-based Bangla
+  transliteration + suggestion: edit distance over a whole
+  dictionary does not scale — candidate generation must be
+  indexed. That is the prefix-bucket + length-filter
+  design above.
+
+## Blood toolchain 0.0.27
+
+`blood toolchain install 0.0.27` succeeded on this VPS
+(2026-12-30). The pristine v0.1.1 code and the v0.2.0 code
+both pass check/lint/test under the 0.0.27 binary, so
+0.2.0 pins toolchain 0.0.27 (`package.blood`, CI
+`setup-blood`, README badge). The 0.0.27 stricter
+ownership/capability/manifest checks and `std.Box` linear
+values needed no code changes here (`caps: []` was
+already the strictest posture). `pkg/text/font` (pure
+Blood TTF/OTF) and the MCP catalog are **not** used by
+this library; they are only noted as possible inputs for a
+future GUI shell (roadmap).
+
+## Known limits
+
+- Dictionary is still 184 roots + 142 autocorrect entries
+  (original, hand-written). Morphology multiplies
+  recognition, not coverage of arbitrary vocabulary; a
+  large permissively-licensed word list remains a roadmap
+  item (no GPL/MPL data copied).
+- Session composition recomputes from raw input per
+  keystroke (O(word length)); no incremental WFST state.
+- `suggest` tail ordering changed (frequency weights);
+  documented above. Everything else user-visible is
+  locked by the golden corpus.
+- No OS IME shell, GUI, layout editor, Avro v5 import, or
+  Unicode<->Bijoy yet — see `docs/ROADMAP.md`.
