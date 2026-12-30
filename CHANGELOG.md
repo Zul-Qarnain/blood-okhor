@@ -6,6 +6,22 @@ versioning.
 
 ## [Unreleased] — 2026-12-30
 
+### Added
+
+- Autocorrect entry `okhor` -> অক্ষর, so
+  `transliterate("okhor")` is অক্ষর and
+  `suggest("okhor")` starts with অক্ষর. Okhor is the
+  chosen project name for অক্ষর ("letter"); the strict
+  Avro Phonetic spelling is `okkhor`, which the scheme
+  alone already gives (`transliterate("okkhor")` is
+  অক্ষর), and like Avro's dictionary, Okhor's dictionary
+  also accepts the common spelling `okhor`. The raw
+  scheme is unchanged: `transliterate_raw("okhor")`
+  stays অখর (scheme only, no dictionary). Built-in
+  autocorrect table grows from 141 to 142 entries;
+  typing otherwise follows the documented Avro Phonetic
+  scheme as before.
+
 ### Renamed
 
 - Package, namespace, repository directory, and source/test

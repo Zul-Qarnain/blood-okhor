@@ -96,7 +96,7 @@ publish steps in the final report / `docs/ROADMAP.md`.
 | Case sensitivity (T/t, D/d, N/n, S/sh) | Have | Have | **Have** |
 | Backtick escape (`) | Have | Have | **Have** |
 | Bangla digits, danda, taka sign | Have | Have | **Have** |
-| Autocorrect (incl. facebook/download) | Have | Have | **Partial** (141-entry original table, not a large corpus) |
+| Autocorrect (incl. facebook/download) | Have | Have | **Partial** (142-entry original table, not a large corpus) |
 | User autocorrect entries | Have | Have | **Have** (`autocorrect_add` + `transliterate_with`) |
 | Suggestions / preview candidates | Have | Have | **Partial** (ranked from the small embedded list, max 8) |
 | Spell checking | Have | Have (via dictionary) | **Partial** (edit-distance over 184-word list) |

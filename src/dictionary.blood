@@ -38,7 +38,7 @@ priv const WORDS: [str; 184] = [
     "সঙ্গ", "লক্ষ্মী", "ঐতিহাসিক", "দরজা", "পড়া", "ঈদ", "রমজান", "নামাজ",
 ]
 
-priv const AUTOCORRECT: [(str, str); 141] = [
+priv const AUTOCORRECT: [(str, str); 142] = [
     // English words typed in English spelling (Avro autocorrect
     // famously turns "facebook" into ফেসবুক).
     ("facebook", "ফেসবুক"), ("download", "ডাউনলোড"),
@@ -59,6 +59,12 @@ priv const AUTOCORRECT: [(str, str); 141] = [
     ("exam", "পরীক্ষা"), ("result", "ফলাফল"),
     // Scheme exceptions: the documented spelling alone produces a
     // different word, so Avro's dictionary fixes these too.
+    // "okhor" is the chosen project name for অক্ষর; the strict
+    // Avro Phonetic spelling is "okkhor" (which the scheme alone
+    // already gives), and like Avro's dictionary, this table also
+    // accepts the common spelling "okhor". The raw scheme is
+    // unchanged: transliterate_raw("okhor") is "অখর".
+    ("okhor", "অক্ষর"),
     ("dhonnobad", "ধন্যবাদ"), ("bhalobasha", "ভালোবাসা"),
     ("valobasha", "ভালোবাসা"), ("bhalobashi", "ভালোবাসি"),
     ("krishno", "কৃষ্ণ"), ("krishna", "কৃষ্ণ"),

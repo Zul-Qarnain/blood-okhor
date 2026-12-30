@@ -6,10 +6,12 @@ layouts, typing automation, suggestions/autocorrect, and
 reverse phonetic conversion — as a pure, capability-free
 Blood library (`caps: []`).
 
-**Name.** Okhor (অক্ষর, "letter") is the project name.
-Typing follows the documented Avro Phonetic scheme (see
-the scheme highlights under *API* below, and
-`phonetic_scheme()`).
+**Name.** Okhor is the chosen project name for অক্ষর
+("letter"). The strict Avro Phonetic spelling is
+"okkhor", and like Avro, Okhor's dictionary also accepts
+"okhor" and gives অক্ষর. Typing follows the documented
+Avro Phonetic scheme (see the scheme highlights under
+*API* below, and `phonetic_scheme()`).
 
 Okhor is an **original clean-room implementation**. It was
 written from the documented Avro Phonetic scheme and the
@@ -69,7 +71,7 @@ Namespace `okhor`, version `0.1.0` (`okhor.version()`).
 - `autocorrect_new()` / `autocorrect_add(rules, from, to)` —
   user autocorrect entries (add replaces an existing entry).
 - `autocorrect_word(word) -> Option<str>`,
-  `autocorrect_entries() -> Vec<(str, str)>` (141 entries).
+  `autocorrect_entries() -> Vec<(str, str)>` (142 entries).
 - `to_bangla_digits(s)`, `to_ascii_digits(s)` — 2026 <-> ২০২৬.
 - `contains_bangla(s)`, `phonetic_scheme()` — helpers and the
   scheme table for layout viewers/help.
@@ -144,7 +146,7 @@ copied one (roadmap).
 blood load .
 blood check
 blood lint     # 0 findings
-blood test     # 18 tests, exact Unicode expectations
+blood test     # 19 tests, exact Unicode expectations
 ```
 
 Toolchain: Blood 0.0.26 (`package.blood` pins it). All
