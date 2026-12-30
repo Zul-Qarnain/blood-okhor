@@ -1,0 +1,208 @@
+namespace okhor
+
+// Reverse phonetic conversion: Bangla Unicode -> Latin phonetic
+// spelling, in the spirit of OpenBangla's dhoni. Original code;
+// the mapping is the documented Avro Phonetic scheme read
+// backwards, with two readability choices: ো is written "o"
+// (ভালোবাসা -> "bhalobasa", not "bhalObasa") and a consonant
+// followed by another consonant with no kar or hasanta between
+// them gets its inherent "o" written out (কেমন -> "kemon").
+// The result is meant for search keys, suggestion matching and
+// display; it is not guaranteed to round-trip through
+// transliterate_raw for dictionary-dependent words.
+
+fn reverse_consonant(cp: u64) -> str {
+    if cp == 0x0995 { return "k" }
+    if cp == 0x0996 { return "kh" }
+    if cp == 0x0997 { return "g" }
+    if cp == 0x0998 { return "gh" }
+    if cp == 0x0999 { return "Ng" }
+    if cp == 0x099A { return "c" }
+    if cp == 0x099B { return "ch" }
+    if cp == 0x099C { return "j" }
+    if cp == 0x099D { return "jh" }
+    if cp == 0x099E { return "NG" }
+    if cp == 0x099F { return "T" }
+    if cp == 0x09A0 { return "Th" }
+    if cp == 0x09A1 { return "D" }
+    if cp == 0x09A2 { return "Dh" }
+    if cp == 0x09A3 { return "N" }
+    if cp == 0x09A4 { return "t" }
+    if cp == 0x09A5 { return "th" }
+    if cp == 0x09A6 { return "d" }
+    if cp == 0x09A7 { return "dh" }
+    if cp == 0x09A8 { return "n" }
+    if cp == 0x09AA { return "p" }
+    if cp == 0x09AB { return "ph" }
+    if cp == 0x09AC { return "b" }
+    if cp == 0x09AD { return "bh" }
+    if cp == 0x09AE { return "m" }
+    if cp == 0x09AF { return "z" }
+    if cp == 0x09B0 { return "r" }
+    if cp == 0x09B2 { return "l" }
+    if cp == 0x09B6 { return "sh" }
+    if cp == 0x09B7 { return "Sh" }
+    if cp == 0x09B8 { return "s" }
+    if cp == 0x09B9 { return "h" }
+    if cp == 0x09DC { return "R" }
+    if cp == 0x09DD { return "Rh" }
+    if cp == 0x09DF { return "y" }
+    ""
+}
+
+fn reverse_vowel(cp: u64) -> str {
+    if cp == 0x0985 { return "o" }
+    if cp == 0x0986 { return "a" }
+    if cp == 0x0987 { return "i" }
+    if cp == 0x0988 { return "I" }
+    if cp == 0x0989 { return "u" }
+    if cp == 0x098A { return "U" }
+    if cp == 0x098B { return "rri" }
+    if cp == 0x098F { return "e" }
+    if cp == 0x0990 { return "OI" }
+    if cp == 0x0993 { return "O" }
+    if cp == 0x0994 { return "OU" }
+    ""
+}
+
+fn reverse_kar(cp: u64) -> str {
+    if cp == 0x09BE { return "a" }
+    if cp == 0x09BF { return "i" }
+    if cp == 0x09C0 { return "I" }
+    if cp == 0x09C1 { return "u" }
+    if cp == 0x09C2 { return "U" }
+    if cp == 0x09C3 { return "rri" }
+    if cp == 0x09C7 { return "e" }
+    if cp == 0x09C8 { return "OI" }
+    if cp == 0x09CB { return "o" }
+    if cp == 0x09CC { return "OU" }
+    if cp == 0x09D7 { return "OU" }
+    ""
+}
+
+/// Convert Bangla Unicode text to its Latin phonetic spelling.
+/// `bangla_to_phonetic("আমি")` is "ami",
+/// `bangla_to_phonetic("বাংলা")` is "bangla",
+/// `bangla_to_phonetic("কেমন আছো")` is "kemon acho",
+/// `bangla_to_phonetic("অক্ষর")` is "okkhor".
+/// Non-Bangla characters pass through; Bangla digits become
+/// ASCII digits; । becomes ".".
+pub fn bangla_to_phonetic(s: str) -> str {
+    let points = cps(s)
+    let out = ""
+    let i: u64 = 0
+    loop {
+        if i >= points.len() { break }
+        let cp = points[i]
+        // ক্ষ and জ্ঞ get their scheme spellings.
+        if cp == 0x0995 && i + 2 < points.len() && points[i + 1] == 0x09CD
+            && points[i + 2] == 0x09B7 {
+            out.push("kkh")
+            i = i + 3
+            // A kar may follow the conjunct.
+            if i < points.len() && reverse_kar(points[i]) != "" {
+                out.push(reverse_kar(points[i]))
+                i = i + 1
+            } else if i < points.len() && is_bangla_consonant_cp(points[i]) {
+                out.push("o")
+            }
+            continue
+        }
+        if cp == 0x099C && i + 2 < points.len() && points[i + 1] == 0x09CD
+            && points[i + 2] == 0x099E {
+            out.push("gg")
+            i = i + 3
+            if i < points.len() && reverse_kar(points[i]) != "" {
+                out.push(reverse_kar(points[i]))
+                i = i + 1
+            } else if i < points.len() && is_bangla_consonant_cp(points[i]) {
+                out.push("o")
+            }
+            continue
+        }
+        let cons = reverse_consonant(cp)
+        if cons != "" {
+            // Decomposed nukta forms: ড+় = ড় (R), ঢ+় = ঢ় (Rh),
+            // য+় = য় (y), জ+় = জ় (J).
+            if i + 1 < points.len() && points[i + 1] == 0x09BC {
+                if cp == 0x09A1 { cons = "R" }
+                if cp == 0x09A2 { cons = "Rh" }
+                if cp == 0x09AF { cons = "y" }
+                if cp == 0x099C { cons = "J" }
+                i = i + 1
+            }
+            out.push(cons)
+            let next: u64 = if i + 1 < points.len() { points[i + 1] } else { 0 }
+            if reverse_kar(next) != "" {
+                out.push(reverse_kar(next))
+                i = i + 2
+            } else if next == 0x09CD {
+                // Conjunct: hasanta is silent, next consonant follows.
+                // য-ফলা and ব-ফলা get their scheme letters.
+                let after: u64 = if i + 2 < points.len() { points[i + 2] } else { 0 }
+                if after == 0x09AF {
+                    out.push("y")
+                    i = i + 3
+                    if i < points.len() && reverse_kar(points[i]) != "" {
+                        out.push(reverse_kar(points[i]))
+                        i = i + 1
+                    } else if i >= points.len()
+                        || !is_bangla_consonant_cp(points[i]) {
+                        out.push("o")
+                    }
+                } else if after == 0x09AC {
+                    out.push("w")
+                    i = i + 3
+                    if i < points.len() && reverse_kar(points[i]) != "" {
+                        out.push(reverse_kar(points[i]))
+                        i = i + 1
+                    } else if i >= points.len()
+                        || is_bangla_consonant_cp(points[i]) {
+                        out.push("o")
+                    }
+                } else {
+                    i = i + 2
+                }
+            } else if is_bangla_consonant_cp(next) {
+                // Inherent vowel between two consonants.
+                out.push("o")
+                i = i + 1
+            } else {
+                // A word-final conjunct keeps its inherent vowel:
+                // কর্ম kormo, গল্প golpo, অন্ত onto.
+                if i > 0 && points[i - 1] == 0x09CD
+                    && (next == 0 || next == 32) {
+                    out.push("o")
+                }
+                i = i + 1
+            }
+            continue
+        }
+        let vowel = reverse_vowel(cp)
+        if vowel != "" {
+            out.push(vowel)
+            i = i + 1
+            continue
+        }
+        if reverse_kar(cp) != "" {
+            out.push(reverse_kar(cp))
+            i = i + 1
+            continue
+        }
+        if cp == 0x0982 { out.push("ng") }
+        else if cp == 0x0983 { out.push(":") }
+        else if cp == 0x0981 { out.push("^") }
+        else if cp == 0x09CE { out.push("t``") }
+        else if cp == 0x09F3 { out.push("$") }
+        else if cp == 0x0964 { out.push(".") }
+        else if cp >= 0x09E6 && cp <= 0x09EF {
+            std.text.push_char(mut out, std.text.Char((48 + cp - 0x09E6).to_u32()))
+        } else if cp == 0x09CD {
+            // Stray hasanta: silent.
+        } else {
+            std.text.push_char(mut out, std.text.Char(cp.to_u32()))
+        }
+        i = i + 1
+    }
+    out
+}

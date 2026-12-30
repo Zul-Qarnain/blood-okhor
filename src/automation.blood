@@ -1,0 +1,221 @@
+namespace okhor
+
+// Fixed-layout typing automation, as post-processing over Bangla
+// Unicode text. OpenBangla Keyboard lists four automations for
+// its fixed layouts — automatic vowel forming, old-style reph,
+// traditional kar joining and automatic chandrabindu
+// repositioning. Each is implemented here as a tested pure
+// function over a string, so any future IME shell (or a text
+// editor) can apply them to typed input. Honest scope: these
+// operate on the character sequence a fixed layout produces;
+// they are not a general Bangla text normalizer, and
+// join_kars in particular assumes fixed-layout typing order
+// (see its doc).
+
+fn formed_vowel(base: u64, kar: u64) -> u64 {
+    // অ + kar -> the independent vowel of that kar.
+    if base != 0x0985 { return 0 }
+    if kar == 0x09BE { return 0x0986 }
+    if kar == 0x09BF { return 0x0987 }
+    if kar == 0x09C0 { return 0x0988 }
+    if kar == 0x09C1 { return 0x0989 }
+    if kar == 0x09C2 { return 0x098A }
+    if kar == 0x09C3 { return 0x098B }
+    if kar == 0x09C7 { return 0x098F }
+    if kar == 0x09C8 { return 0x0990 }
+    if kar == 0x09CB { return 0x0993 }
+    if kar == 0x09CC { return 0x0994 }
+    0
+}
+
+/// Automatic vowel forming: an independent অ followed by a kar
+/// sign becomes that kar's independent vowel, the way fixed
+/// layouts let you type আ as অ + া. `form_vowels("অা")` is "আ",
+/// `form_vowels("অে")` is "এ", `form_vowels("অৌ")` is "ঔ".
+/// Other text is unchanged.
+pub fn form_vowels(s: str) -> str {
+    let points = cps(s)
+    let out = Vec.new<u64>()
+    let i: u64 = 0
+    loop {
+        if i >= points.len() { break }
+        if i + 1 < points.len() {
+            let formed = formed_vowel(points[i], points[i + 1])
+            if formed != 0 {
+                out.push(formed)
+                i = i + 2
+                continue
+            }
+        }
+        out.push(points[i])
+        i = i + 1
+    }
+    str_of(out, 0, out.len())
+}
+
+fn kar_of_vowel(cp: u64) -> u64 {
+    if cp == 0x0986 { return 0x09BE }
+    if cp == 0x0987 { return 0x09BF }
+    if cp == 0x0988 { return 0x09C0 }
+    if cp == 0x0989 { return 0x09C1 }
+    if cp == 0x098A { return 0x09C2 }
+    if cp == 0x098B { return 0x09C3 }
+    if cp == 0x098F { return 0x09C7 }
+    if cp == 0x0990 { return 0x09C8 }
+    if cp == 0x0993 { return 0x09CB }
+    if cp == 0x0994 { return 0x09CC }
+    0
+}
+
+fn is_preposed_kar(cp: u64) -> bool {
+    // ি ে ৈ render before their consonant, so fixed-layout
+    // typists often press them first.
+    cp == 0x09BF || cp == 0x09C7 || cp == 0x09C8
+}
+
+/// Traditional kar joining for fixed-layout typing order:
+///   * ে + া becomes ো and ে + ৗ becomes ৌ (ক + ে + া -> কো);
+///   * a preposed kar typed before its consonant cluster moves
+///     after it (ি + ক -> কি, ে + ক্ষ -> ক্ষে);
+///   * a consonant followed by an independent vowel joins into
+///     the kar form (ক + আ -> কা), which is how fixed layouts
+///     type kar signs from vowel keys.
+/// The last rule assumes typing order, not finished text: do not
+/// run this over arbitrary Bangla prose (কই would become কি).
+pub fn join_kars(s: str) -> str {
+    let points = cps(s)
+    let out = Vec.new<u64>()
+    let i: u64 = 0
+    loop {
+        if i >= points.len() { break }
+        let cp = points[i]
+        // Preposed kar before a consonant cluster.
+        if is_preposed_kar(cp) && i + 1 < points.len()
+            && is_bangla_consonant_cp(points[i + 1]) {
+            let j = i + 1
+            loop {
+                out.push(points[j])
+                j = j + 1
+                if j + 1 < points.len() && points[j] == 0x09CD
+                    && is_bangla_consonant_cp(points[j + 1]) {
+                    out.push(points[j])
+                    j = j + 1
+                    continue
+                }
+                break
+            }
+            // ে + া / ে + ৗ after the cluster joins to ো / ৌ.
+            if cp == 0x09C7 && j < points.len() && points[j] == 0x09BE {
+                out.push(0x09CB)
+                i = j + 1
+            } else if cp == 0x09C7 && j < points.len() && points[j] == 0x09D7 {
+                out.push(0x09CC)
+                i = j + 1
+            } else {
+                out.push(cp)
+                i = j
+            }
+            continue
+        }
+        // ে + া -> ো, ে + ৗ -> ৌ in logical order.
+        if cp == 0x09C7 && i + 1 < points.len() && points[i + 1] == 0x09BE {
+            out.push(0x09CB)
+            i = i + 2
+            continue
+        }
+        if cp == 0x09C7 && i + 1 < points.len() && points[i + 1] == 0x09D7 {
+            out.push(0x09CC)
+            i = i + 2
+            continue
+        }
+        // Consonant + independent vowel -> kar form. অ has no kar
+        // (inherent), so ক + অ stays কঅ typed order aside.
+        if is_bangla_consonant_cp(cp) && i + 1 < points.len()
+            && kar_of_vowel(points[i + 1]) != 0 {
+            out.push(cp)
+            out.push(kar_of_vowel(points[i + 1]))
+            i = i + 2
+            continue
+        }
+        out.push(cp)
+        i = i + 1
+    }
+    str_of(out, 0, out.len())
+}
+
+/// Chandrabindu position fixing: ঁ typed before its kar sign or
+/// before the rest of a conjunct cluster moves after them, where
+/// Unicode logical order wants it. `fix_chandrabindu("কঁা")` is
+/// "কাঁ" and `fix_chandrabindu("চঁাদ")` is "চাঁদ". Correctly
+/// placed ঁ is unchanged.
+pub fn fix_chandrabindu(s: str) -> str {
+    let points = cps(s)
+    let out = Vec.new<u64>()
+    let i: u64 = 0
+    loop {
+        if i >= points.len() { break }
+        if points[i] == 0x0981 && i + 1 < points.len()
+            && (is_bangla_kar_cp(points[i + 1])
+                || points[i + 1] == 0x09CD) {
+            // Emit the following cluster + kar first, then ঁ.
+            let j = i + 1
+            loop {
+                if j >= points.len() { break }
+                if is_bangla_kar_cp(points[j]) {
+                    out.push(points[j])
+                    j = j + 1
+                    break
+                }
+                if points[j] == 0x09CD && j + 1 < points.len()
+                    && is_bangla_consonant_cp(points[j + 1]) {
+                    out.push(points[j])
+                    out.push(points[j + 1])
+                    j = j + 2
+                    continue
+                }
+                break
+            }
+            out.push(0x0981)
+            i = j
+            continue
+        }
+        out.push(points[i])
+        i = i + 1
+    }
+    str_of(out, 0, out.len())
+}
+
+/// Old-style reph: in old fixed layouts the reph (র্) is typed
+/// after the consonant it sits on, producing ক + র + ্ at the end
+/// of a syllable; this reorders it to র + ্ + ক. A র্ that is
+/// followed by another consonant is already logical order
+/// (কর্ম) and is left alone. `fix_reph("কর্")` is "র্ক".
+pub fn fix_reph(s: str) -> str {
+    let points = cps(s)
+    let out = Vec.new<u64>()
+    let i: u64 = 0
+    loop {
+        if i >= points.len() { break }
+        if is_bangla_consonant_cp(points[i]) && i + 2 < points.len()
+            && points[i + 1] == 0x09B0 && points[i + 2] == 0x09CD
+            && (i + 3 >= points.len()
+                || !is_bangla_consonant_cp(points[i + 3])) {
+            out.push(0x09B0)
+            out.push(0x09CD)
+            out.push(points[i])
+            i = i + 3
+            continue
+        }
+        out.push(points[i])
+        i = i + 1
+    }
+    str_of(out, 0, out.len())
+}
+
+/// Apply all fixed-layout typing automations in order: reph,
+/// kar joining, vowel forming, chandrabindu fixing. Intended for
+/// text produced by fixed-layout key sequences (see
+/// `convert_keys`), not for arbitrary prose.
+pub fn normalize_typing(s: str) -> str {
+    fix_chandrabindu(form_vowels(join_kars(fix_reph(s))))
+}

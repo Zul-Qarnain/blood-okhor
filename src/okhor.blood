@@ -1,0 +1,629 @@
+namespace okhor
+
+// Okhor core: Avro Phonetic transliteration (English -> Bangla Unicode).
+//
+// This is an original, clean-room implementation of the documented
+// Avro Phonetic scheme (the typing scheme published by OmicronLab
+// and used by Avro Keyboard and OpenBangla Keyboard). No source
+// code or dictionary data was copied from either project; see
+// NOTICE. The scheme, as documented:
+//
+//   Vowels (independent / kar, context decides):
+//     o অ (inherent after a consonant), a আ/া, i ই/ি, I/ee ঈ/ী,
+//     u/oo উ/ু, U ঊ/ূ, rri ঋ/ৃ, e এ/ে, OI ঐ/ৈ, O ও/ো, OU ঔ/ৌ
+//   Consonants:
+//     k ক, kh খ, g গ, gh ঘ, Ng ঙ, c চ, ch ছ, chh ছ, j জ, jh ঝ,
+//     NG/nj ঞ, T ট, Th ঠ, D ড, Dh ঢ, N ণ, t ত, th থ, d দ, dh ধ,
+//     n ন, p প, ph/f ফ, b ব, bh/v ভ, m ম, z য, r র, l ল, sh/S শ,
+//     Sh ষ, s স, h হ, R ড়, Rh ঢ়, y/Y য়, J জ়, ng ং, : ঃ, ^ ঁ,
+//     t`` ৎ, $ ৳, . । (দাঁড়ি), ,, হসন্ত (্)
+//   Adjacent consonants form conjuncts automatically (kkh ক্ষ,
+//   gg জ্ঞ, str স্ত্র, kormo কর্ম with reph, kr ক্র with র-ফলা).
+//   Consonant + y is য-ফলা (bybohar ব্যবহার), consonant + w is
+//   ব-ফলা (bishwo বিশ্ব), Z forces য-ফলা anywhere.
+//   Backtick escapes: before a vowel it forces the independent
+//   form (ek`i একই), after a vowel it forces the kar (a` া),
+//   between consonants it breaks a conjunct (ag`lano আগলানো),
+//   and .` / :` give a literal dot / colon.
+//   Digits 0-9 become Bangla digits ০-৯.
+//
+// Okhor conveniences beyond the documented scheme (documented in
+// README): sentence-initial capitals that Avro leaves unassigned
+// map like their lowercase (Ami আমি, Bangla বাংলা, Emon এমন),
+// aa is আ/া, and a word-final o after a simple consonant is ো
+// (bhalo ভালো, acho আছো) while after a conjunct it stays
+// inherent (kormo কর্ম, onggo অঙ্গ). Words whose spelling the
+// scheme alone cannot produce (dhonnobad ধন্যবাদ, krishno কৃষ্ণ)
+// are fixed by the small original autocorrect table in
+// dictionary.blood, exactly the role Avro's dictionary plays;
+// transliterate_raw exposes the scheme with no dictionary.
+
+/// User-supplied autocorrect rules, checked before the built-in
+/// table by `transliterate_with`. Create with `autocorrect_new`,
+/// add entries with `autocorrect_add`.
+pub struct Autocorrect {
+    entries: Vec<(str, str)>
+}
+
+/// An empty set of user autocorrect rules.
+pub fn autocorrect_new() -> Autocorrect {
+    Autocorrect { entries: Vec.new<(str, str)>() }
+}
+
+/// Add (or replace) one user autocorrect entry: typing `from`
+/// (a whole word) produces `to`.
+pub fn autocorrect_add(mut rules: Autocorrect, from: str, to: str) {
+    for i in 0..rules.entries.len() {
+        if rules.entries[i].0 == from {
+            rules.entries[i] = (from.clone(), to.clone())
+            return
+        }
+    }
+    rules.entries.push((from.clone(), to.clone()))
+}
+
+/// The package version, as a string.
+pub fn version() -> str {
+    "0.1.0"
+}
+
+// ---- shared helpers (same namespace, used by the other files) ----
+
+fn cps(s: str) -> Vec<u64> {
+    let out = Vec.new<u64>()
+    for c in s.chars() {
+        out.push(c.to_u64())
+    }
+    out
+}
+
+fn str_of(points: Vec<u64>, from: u64, to: u64) -> str {
+    let out = ""
+    for i in from..to {
+        std.text.push_char(mut out, std.text.Char(points[i].to_u32()))
+    }
+    out
+}
+
+fn cp_str(cp: u64) -> str {
+    let out = ""
+    std.text.push_char(mut out, std.text.Char(cp.to_u32()))
+    out
+}
+
+fn is_bangla_cp(cp: u64) -> bool {
+    cp >= 0x0980 && cp <= 0x09FF
+}
+
+fn is_bangla_consonant_cp(cp: u64) -> bool {
+    // ক..হ, plus ড় ঢ় য় (precomposed) and জ়'s base জ.
+    (cp >= 0x0995 && cp <= 0x09A8) || (cp >= 0x09AA && cp <= 0x09B0)
+        || cp == 0x09B2 || (cp >= 0x09B6 && cp <= 0x09B9)
+        || cp == 0x09DC || cp == 0x09DD || cp == 0x09DF
+}
+
+fn is_bangla_kar_cp(cp: u64) -> bool {
+    cp == 0x09BE || cp == 0x09BF || cp == 0x09C0 || cp == 0x09C1
+        || cp == 0x09C2 || cp == 0x09C3 || cp == 0x09C7 || cp == 0x09C8
+        || cp == 0x09CB || cp == 0x09CC || cp == 0x09D7
+}
+
+// ---- phonetic tokenizer ----
+//
+// match_at returns (byte length, kind, text, kar):
+//   kind 0 literal (digit converted, punctuation, passthrough)
+//   kind 1 consonant (text = Bangla consonant)
+//   kind 2 vowel (text = independent form, kar = dependent form)
+//   kind 3 sign (ং ঃ ঁ ৎ, attaches and ends the syllable)
+//   kind 4 backtick break
+//   kind 5 explicit hasanta (,,)
+//   kind 6 forced য-ফলা (Z)
+//   kind 7 w (ব-ফলা after a consonant, ও elsewhere)
+//   kind 8 y (য-ফলা after a consonant, য় elsewhere)
+
+fn sub_ascii(s: str, i: u64, n: u64) -> str {
+    if i + n > s.len() { return "" }
+    for j in i..i + n {
+        if s.byte(j) >= 128 { return "" }
+    }
+    s[i..i + n]
+}
+
+fn is_consonant_letter(b: u8) -> bool {
+    // Letters that can start a consonant token (for rr reph).
+    let letters = "bcdfghjklmnpqrstvwxzBCDFGHJKLMNPQRSTVWXZ"
+    for c in letters.chars() {
+        if c.to_u64() == b.to_u64() { return true }
+    }
+    false
+}
+
+fn match_at(s: str, i: u64) -> (u64, u64, str, str) {
+    let three = sub_ascii(s, i, 3)
+    if three == "t``" { return (3, 3, "ৎ", "") }
+    if three == "chh" || three == "Chh" { return (3, 1, "ছ", "") }
+    if three == "kkh" { return (3, 1, "ক্ষ", "") }
+    if three == "rri" { return (3, 2, "ঋ", "ৃ") }
+    let two = sub_ascii(s, i, 2)
+    // rr before a consonant is reph: one র that conjuncts forward.
+    if two == "rr" && i + 2 < s.len() && is_consonant_letter(s.byte(i + 2)) {
+        return (2, 1, "র", "")
+    }
+    if two == ",," { return (2, 5, "্", "") }
+    if two == ".`" { return (2, 0, ".", "") }
+    if two == ":`" { return (2, 0, ":", "") }
+    if two == "kh" || two == "Kh" { return (2, 1, "খ", "") }
+    if two == "gh" || two == "Gh" { return (2, 1, "ঘ", "") }
+    if two == "Ng" { return (2, 1, "ঙ", "") }
+    if two == "NG" || two == "nj" { return (2, 1, "ঞ", "") }
+    if two == "ng" { return (2, 3, "ং", "") }
+    if two == "ch" || two == "Ch" { return (2, 1, "ছ", "") }
+    if two == "jh" || two == "Jh" { return (2, 1, "ঝ", "") }
+    if two == "Th" { return (2, 1, "ঠ", "") }
+    if two == "Dh" { return (2, 1, "ঢ", "") }
+    if two == "th" { return (2, 1, "থ", "") }
+    if two == "dh" { return (2, 1, "ধ", "") }
+    if two == "ph" || two == "Ph" { return (2, 1, "ফ", "") }
+    if two == "bh" || two == "Bh" { return (2, 1, "ভ", "") }
+    if two == "Sh" { return (2, 1, "ষ", "") }
+    if two == "sh" { return (2, 1, "শ", "") }
+    if two == "Rh" { return (2, 1, "ঢ়", "") }
+    if two == "gg" { return (2, 1, "জ্ঞ", "") }
+    if two == "kx" { return (2, 1, "ক্ষ", "") }
+    if two == "OI" { return (2, 2, "ঐ", "ৈ") }
+    if two == "OU" { return (2, 2, "ঔ", "ৌ") }
+    if two == "ee" { return (2, 2, "ঈ", "ী") }
+    if two == "oo" { return (2, 2, "উ", "ু") }
+    if two == "aa" { return (2, 2, "আ", "া") }
+    let b = s.byte(i)
+    if b >= 48 && b <= 57 {
+        let digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"]
+        return (1, 0, digits[(b - 48).to_u64()].clone(), "")
+    }
+    let one = sub_ascii(s, i, 1)
+    if one == "`" { return (1, 4, "", "") }
+    if one == "^" { return (1, 3, "ঁ", "") }
+    if one == ":" { return (1, 3, "ঃ", "") }
+    if one == "." { return (1, 0, "।", "") }
+    if one == "$" { return (1, 0, "৳", "") }
+    if one == "o" { return (1, 2, "অ", "") }
+    if one == "O" { return (1, 2, "ও", "ো") }
+    if one == "a" || one == "A" { return (1, 2, "আ", "া") }
+    if one == "i" { return (1, 2, "ই", "ি") }
+    if one == "I" { return (1, 2, "ঈ", "ী") }
+    if one == "u" { return (1, 2, "উ", "ু") }
+    if one == "U" { return (1, 2, "ঊ", "ূ") }
+    if one == "e" || one == "E" { return (1, 2, "এ", "ে") }
+    if one == "k" || one == "K" || one == "q" || one == "Q" {
+        return (1, 1, "ক", "")
+    }
+    if one == "g" || one == "G" { return (1, 1, "গ", "") }
+    if one == "c" || one == "C" { return (1, 1, "চ", "") }
+    if one == "j" { return (1, 1, "জ", "") }
+    if one == "J" { return (1, 1, "জ়", "") }
+    if one == "T" { return (1, 1, "ট", "") }
+    if one == "D" { return (1, 1, "ড", "") }
+    if one == "N" { return (1, 1, "ণ", "") }
+    if one == "t" { return (1, 1, "ত", "") }
+    if one == "d" { return (1, 1, "দ", "") }
+    if one == "n" { return (1, 1, "ন", "") }
+    if one == "p" || one == "P" { return (1, 1, "প", "") }
+    if one == "f" || one == "F" { return (1, 1, "ফ", "") }
+    if one == "b" || one == "B" { return (1, 1, "ব", "") }
+    if one == "v" || one == "V" { return (1, 1, "ভ", "") }
+    if one == "m" || one == "M" { return (1, 1, "ম", "") }
+    if one == "z" { return (1, 1, "য", "") }
+    if one == "Z" { return (1, 6, "্য", "") }
+    if one == "r" { return (1, 1, "র", "") }
+    if one == "l" || one == "L" { return (1, 1, "ল", "") }
+    if one == "S" { return (1, 1, "শ", "") }
+    if one == "s" { return (1, 1, "স", "") }
+    if one == "h" || one == "H" { return (1, 1, "হ", "") }
+    if one == "R" { return (1, 1, "ড়", "") }
+    if one == "y" || one == "Y" { return (1, 8, "য়", "") }
+    if one == "w" || one == "W" { return (1, 7, "ও", "") }
+    if one == "x" || one == "X" { return (1, 1, "ক্স", "") }
+    // Passthrough: one whole character (ASCII or UTF-8 sequence).
+    let n: u64 = if b >= 240 { 4 } else if b >= 224 { 3 } else if b >= 192 { 2 } else { 1 }
+    let end = if i + n <= s.len() { i + n } else { s.len() }
+    (end - i, 0, s[i..end].clone(), "")
+}
+
+fn is_velar(text: str) -> bool {
+    text == "ক" || text == "খ" || text == "গ" || text == "ঘ"
+}
+
+fn is_palatal(text: str) -> bool {
+    text == "চ" || text == "ছ" || text == "জ" || text == "ঝ"
+}
+
+fn is_retroflex(text: str) -> bool {
+    text == "ট" || text == "ঠ" || text == "ড" || text == "ঢ"
+}
+
+fn is_bangla_digit_text(text: str) -> bool {
+    text == "০" || text == "১" || text == "২" || text == "৩" || text == "৪"
+        || text == "৫" || text == "৬" || text == "৭" || text == "৮" || text == "৯"
+}
+
+/// Transliterate Avro Phonetic input to Bangla Unicode using the
+/// scheme only — no autocorrect dictionary. `transliterate_raw`
+/// of "ami" is "আমি", of "okkhor" is "অক্ষর", of "dhonnobad" is
+/// "ধন্নবাদ" (the dictionary form ধন্যবাদ needs `transliterate`).
+pub fn transliterate_raw(s: str) -> str {
+    let out = ""
+    let i: u64 = 0
+    let pending = false
+    let conjunct = false
+    let break_next = false
+    let after_hasanta = false
+    let phala = false
+    let prev_kar_i = false
+    let prev_vowel = false
+    let prev_digit = false
+    let word_start = true
+    loop {
+        if i >= s.len() { break }
+        let tok = match_at(s, i)
+        let tlen = tok.0
+        let kind = tok.1
+        let text = tok.2
+        let kar = tok.3
+        let next_i = i + tlen
+        let next_kind: u64 = if next_i < s.len() { match_at(s, next_i).1 } else { 99 }
+        let next_text = if next_i < s.len() { match_at(s, next_i).2 } else { "" }
+        // Vowel + backtick forces the kar form.
+        if kind == 2 && next_i < s.len() && s.byte(next_i) == 96 {
+            out.push(kar)
+            prev_kar_i = kar == "ি" || kar == "ী"
+            prev_vowel = true
+            pending = false
+            conjunct = false
+            break_next = false
+            after_hasanta = false
+            word_start = false
+            prev_digit = false
+            i = next_i + 1
+            continue
+        }
+        if kind == 4 {
+            break_next = true
+            i = next_i
+            continue
+        }
+        if kind == 5 {
+            out.push("্")
+            pending = false
+            conjunct = true
+            after_hasanta = true
+            break_next = false
+            prev_kar_i = false
+            prev_vowel = false
+            prev_digit = false
+            word_start = false
+            i = next_i
+            continue
+        }
+        if kind == 1 || (kind == 3 && text == "ং" && is_velar(next_text)) {
+            // Consonant (ng before a velar becomes ঙ and conjuncts).
+            let cons = if kind == 3 { "ঙ" } else { text }
+            let shaped = cons
+            if cons == "ন" && next_kind == 1 {
+                if is_velar(next_text) { shaped = "ঙ" }
+                if is_palatal(next_text) { shaped = "ঞ" }
+                if is_retroflex(next_text) { shaped = "ণ" }
+            }
+            if pending && !break_next && !after_hasanta && !phala {
+                out.push("্")
+                conjunct = true
+            }
+            if break_next { conjunct = false }
+            out.push(shaped)
+            if shaped.contains("্") { conjunct = true }
+            pending = true
+            phala = false
+            after_hasanta = false
+            break_next = false
+            prev_kar_i = false
+            prev_vowel = false
+            prev_digit = false
+            word_start = false
+            i = next_i
+            continue
+        }
+        if kind == 8 {
+            // y: য-ফলা after a consonant, ইয় at word start before a
+            // vowel, য় elsewhere.
+            if pending && !break_next && !after_hasanta {
+                out.push("্য")
+                conjunct = true
+                pending = true
+                phala = true
+            } else if word_start && next_kind == 2 {
+                out.push("ইয়")
+                pending = true
+                conjunct = false
+            } else {
+                if after_hasanta { conjunct = true }
+                out.push("য়")
+                pending = true
+            }
+            after_hasanta = false
+            break_next = false
+            prev_kar_i = false
+            prev_vowel = false
+            prev_digit = false
+            word_start = false
+            i = next_i
+            continue
+        }
+        if kind == 7 {
+            // w: ব-ফলা after a consonant, ও elsewhere.
+            if pending && !break_next && !after_hasanta {
+                out.push("্ব")
+                conjunct = true
+                pending = true
+                phala = true
+            } else {
+                out.push("ও")
+                pending = false
+                conjunct = false
+            }
+            after_hasanta = false
+            break_next = false
+            prev_kar_i = false
+            prev_vowel = false
+            prev_digit = false
+            word_start = false
+            i = next_i
+            continue
+        }
+        if kind == 6 {
+            out.push("্য")
+            conjunct = true
+            pending = true
+            phala = true
+            after_hasanta = false
+            break_next = false
+            prev_kar_i = false
+            prev_vowel = false
+            prev_digit = false
+            word_start = false
+            i = next_i
+            continue
+        }
+        if kind == 2 {
+            let is_o = text == "অ" && kar == ""
+            if pending && !break_next && !after_hasanta {
+                if is_o {
+                    if (next_kind == 99 || next_kind == 0) && !conjunct {
+                        out.push("ো")
+                    }
+                    // Otherwise inherent: emit nothing.
+                } else {
+                    out.push(kar)
+                }
+            } else if kar == "া" && prev_kar_i {
+                out.push("য়া")
+            } else if is_o && prev_vowel {
+                out.push("ও")
+            } else {
+                out.push(text)
+            }
+            prev_kar_i = kar == "ি" || kar == "ী"
+            prev_vowel = true
+            pending = false
+            conjunct = false
+            break_next = false
+            after_hasanta = false
+            prev_digit = false
+            word_start = false
+            i = next_i
+            continue
+        }
+        if kind == 3 {
+            if text == "ঃ" && prev_digit && is_bangla_digit_text(next_text) {
+                out.push(":")
+            } else {
+                out.push(text)
+            }
+            pending = false
+            conjunct = false
+            break_next = false
+            after_hasanta = false
+            prev_kar_i = false
+            prev_vowel = false
+            prev_digit = false
+            word_start = false
+            i = next_i
+            continue
+        }
+        // Literal passthrough.
+        out.push(text)
+        prev_digit = is_bangla_digit_text(text)
+        pending = false
+        conjunct = false
+        break_next = false
+        after_hasanta = false
+        prev_kar_i = false
+        prev_vowel = false
+        word_start = text == " " || text == "\n" || text == "\t" || text == "।"
+            || text == "." || text == "," || text == "?" || text == "!"
+            || text == ";" || text == "(" || text == ")" || text == "\""
+        i = next_i
+    }
+    out
+}
+
+fn is_word_byte(b: u8) -> bool {
+    (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 96 || b == 94
+        || b == 58 || b == 36
+}
+
+fn lower_first(s: str) -> str {
+    if s.len() == 0 { return s.clone() }
+    let b = s.byte(0)
+    if b >= 65 && b <= 90 {
+        let out = ""
+        std.text.push_char(mut out, std.text.Char((b + 32).to_u32()))
+        out.push(s[1..s.len()])
+        return out
+    }
+    s.clone()
+}
+
+fn convert_word(word: str, rules: Autocorrect) -> str {
+    for i in 0..rules.entries.len() {
+        if rules.entries[i].0 == word { return rules.entries[i].1.clone() }
+    }
+    let hit = autocorrect_word(word)
+    if hit.is_some() { return hit ?? "" }
+    let lowered = lower_first(word)
+    if lowered != word {
+        for i in 0..rules.entries.len() {
+            if rules.entries[i].0 == lowered {
+                return rules.entries[i].1.clone()
+            }
+        }
+        let hit2 = autocorrect_word(lowered)
+        if hit2.is_some() { return hit2 ?? "" }
+    }
+    transliterate_raw(word)
+}
+
+fn transliterate_impl(s: str, rules: Autocorrect) -> str {
+    let out = ""
+    let i: u64 = 0
+    loop {
+        if i >= s.len() { break }
+        let b = s.byte(i)
+        if b == 58 && i > 0 && i + 1 < s.len()
+            && s.byte(i - 1) >= 48 && s.byte(i - 1) <= 57
+            && s.byte(i + 1) >= 48 && s.byte(i + 1) <= 57 {
+            out.push(":")
+            i = i + 1
+            continue
+        }
+        if is_word_byte(b) {
+            let start = i
+            loop {
+                if i >= s.len() || !is_word_byte(s.byte(i)) { break }
+                i = i + 1
+            }
+            out.push(convert_word(s[start..i], rules))
+            continue
+        }
+        // Separator: keep ,, (hasanta) and .` / :` escapes together,
+        // and a colon between digits literal (10:30).
+        if b == 44 && i + 1 < s.len() && s.byte(i + 1) == 44 {
+            out.push("্")
+            i = i + 2
+            continue
+        }
+        if (b == 46 || b == 58) && i + 1 < s.len() && s.byte(i + 1) == 96 {
+            out.push(if b == 46 { "." } else { ":" })
+            i = i + 2
+            continue
+        }
+        if b == 58 && i > 0 && i + 1 < s.len()
+            && s.byte(i - 1) >= 48 && s.byte(i - 1) <= 57
+            && s.byte(i + 1) >= 48 && s.byte(i + 1) <= 57 {
+            out.push(":")
+            i = i + 1
+            continue
+        }
+        let n: u64 = if b >= 240 { 4 } else if b >= 224 { 3 } else if b >= 192 { 2 } else { 1 }
+        let end = if i + n <= s.len() { i + n } else { s.len() }
+        out.push(transliterate_raw(s[i..end]))
+        i = end
+    }
+    out
+}
+
+/// Transliterate Avro Phonetic input to Bangla Unicode, with the
+/// built-in autocorrect dictionary applied word by word (the way
+/// Avro Keyboard and OpenBangla Keyboard type).
+/// `transliterate("ami bangla bhalobashi")` is "আমি বাংলা ভালোবাসি",
+/// `transliterate("kemon acho")` is "কেমন আছো",
+/// `transliterate("facebook")` is "ফেসবুক".
+pub fn transliterate(s: str) -> str {
+    transliterate_impl(s, autocorrect_new())
+}
+
+/// Like `transliterate`, but user autocorrect rules are checked
+/// before the built-in table.
+pub fn transliterate_with(s: str, rules: Autocorrect) -> str {
+    transliterate_impl(s, rules)
+}
+
+/// Convert ASCII digits in `s` to Bangla digits; everything else
+/// is left unchanged. `to_bangla_digits("2026")` is "২০২৬".
+pub fn to_bangla_digits(s: str) -> str {
+    let points = cps(s)
+    let out = ""
+    for i in 0..points.len() {
+        let cp = points[i]
+        if cp >= 48 && cp <= 57 {
+            std.text.push_char(
+                mut out,
+                std.text.Char((0x09E6 + cp - 48).to_u32()),
+            )
+        } else {
+            std.text.push_char(mut out, std.text.Char(cp.to_u32()))
+        }
+    }
+    out
+}
+
+/// Convert Bangla digits in `s` to ASCII digits; everything else
+/// is left unchanged. `to_ascii_digits("২০২৬")` is "2026".
+pub fn to_ascii_digits(s: str) -> str {
+    let points = cps(s)
+    let out = ""
+    for i in 0..points.len() {
+        let cp = points[i]
+        if cp >= 0x09E6 && cp <= 0x09EF {
+            std.text.push_char(mut out, std.text.Char((48 + cp - 0x09E6).to_u32()))
+        } else {
+            std.text.push_char(mut out, std.text.Char(cp.to_u32()))
+        }
+    }
+    out
+}
+
+/// True if `s` contains at least one Bangla-block character.
+pub fn contains_bangla(s: str) -> bool {
+    for c in s.chars() {
+        if is_bangla_cp(c.to_u64()) { return true }
+    }
+    false
+}
+
+/// The documented Avro Phonetic scheme as (Latin, Bangla) pairs,
+/// for layout viewers, help screens and documentation. Vowel rows
+/// give the independent form; after a consonant the same spelling
+/// produces the kar form.
+pub fn phonetic_scheme() -> Vec<(str, str)> {
+    let rows = [
+        ("o", "অ"), ("a", "আ"), ("i", "ই"), ("I / ee", "ঈ"),
+        ("u / oo", "উ"), ("U", "ঊ"), ("rri", "ঋ"), ("e", "এ"),
+        ("OI", "ঐ"), ("O", "ও"), ("OU", "ঔ"),
+        ("k", "ক"), ("kh", "খ"), ("g", "গ"), ("gh", "ঘ"), ("Ng", "ঙ"),
+        ("c", "চ"), ("ch / chh", "ছ"), ("j", "জ"), ("jh", "ঝ"),
+        ("NG / nj", "ঞ"), ("T", "ট"), ("Th", "ঠ"), ("D", "ড"),
+        ("Dh", "ঢ"), ("N", "ণ"), ("t", "ত"), ("th", "থ"), ("d", "দ"),
+        ("dh", "ধ"), ("n", "ন"), ("p", "প"), ("ph / f", "ফ"),
+        ("b", "ব"), ("bh / v", "ভ"), ("m", "ম"), ("z", "য"),
+        ("r", "র"), ("l", "ল"), ("sh / S", "শ"), ("Sh", "ষ"),
+        ("s", "স"), ("h", "হ"), ("R", "ড়"), ("Rh", "ঢ়"),
+        ("y / Y", "য়"), ("J", "জ়"), ("ng", "ং"), (":", "ঃ"),
+        ("^", "ঁ"), ("t``", "ৎ"), ("$", "৳"), (".", "।"),
+        (",,", "্"), ("kkh / kx", "ক্ষ"), ("gg", "জ্ঞ"),
+        ("0-9", "০-৯"),
+    ]
+    let out = Vec.new<(str, str)>()
+    for i in 0..rows.len() {
+        out.push((rows[i].0.clone(), rows[i].1.clone()))
+    }
+    out
+}

@@ -1,0 +1,248 @@
+namespace okhor
+
+// Suggestions, autocorrect and spell-checking over a small,
+// original embedded word list.
+//
+// Avro Keyboard and OpenBangla Keyboard ship a large dictionary
+// (OpenBangla's is GPL-3.0 data) and rank suggestions from it.
+// Okhor deliberately does not copy that data: the lists below are
+// a small set of common Bangla words and common typing
+// corrections written for this package. They cover everyday
+// words and the scheme's well-known exceptions; a full corpus is
+// a roadmap item (docs/ROADMAP.md) that needs a permissively
+// licensed word list, not a copied one.
+
+priv const WORDS: [str; 184] = [
+    "আমি", "তুমি", "আপনি", "সে", "তারা", "আমরা", "তোমরা", "আমার",
+    "তোমার", "তার", "আমাদের", "কেমন", "আছো", "আছি", "ভালো", "ধন্যবাদ",
+    "বাংলা", "বাংলাদেশ", "ঢাকা", "ভাষা", "মানুষ", "দেশ", "শহর", "গ্রাম",
+    "বাড়ি", "স্কুল", "কলেজ", "বিশ্ববিদ্যালয়", "বই", "খাতা", "কলম", "পানি",
+    "খাবার", "ভাত", "মাছ", "মাংস", "ডিম", "দুধ", "চা", "কফি",
+    "সময়", "দিন", "রাত", "সকাল", "বিকাল", "আজ", "কাল", "আগামীকাল",
+    "গতকাল", "এখন", "তখন", "কখন", "কোথায়", "কেন", "কিভাবে", "কি",
+    "কে", "কোন", "কত", "কাজ", "টাকা", "পয়সা", "বাজার", "দোকান",
+    "রাস্তা", "গাড়ি", "বাস", "ট্রেন", "নৌকা", "আকাশ", "মেঘ", "বৃষ্টি",
+    "রোদ", "বাতাস", "নদী", "পাহাড়", "গাছ", "ফুল", "পাখি", "কুকুর",
+    "বিড়াল", "গরু", "ছাগল", "মা", "বাবা", "ভাই", "বোন", "ছেলে",
+    "মেয়ে", "বন্ধু", "শিক্ষক", "ছাত্র", "ডাক্তার", "রোগী", "হাসপাতাল", "ওষুধ",
+    "সুস্থ", "অসুস্থ", "ভালোবাসা", "সুন্দর", "বড়", "ছোট", "নতুন", "পুরানো",
+    "গরম", "ঠান্ডা", "সহজ", "কঠিন", "সত্য", "মিথ্যা", "কথা", "গল্প",
+    "গান", "কবিতা", "ছবি", "খেলা", "ফুটবল", "ক্রিকেট", "কম্পিউটার", "মোবাইল",
+    "ইন্টারনেট", "ফেসবুক", "ডাউনলোড", "সফটওয়্যার", "কৃষ্ণ", "অক্ষর", "জ্ঞান", "বিজ্ঞান",
+    "ইতিহাস", "ভূগোল", "গণিত", "ইংরেজি", "পরীক্ষা", "ফলাফল", "চাকরি", "ব্যবসা",
+    "অফিস", "সভা", "প্রশ্ন", "উত্তর", "সমস্যা", "সমাধান", "জীবন", "মৃত্যু",
+    "জন্ম", "প্রেম", "আনন্দ", "দুঃখ", "সুখ", "শান্তি", "যুদ্ধ", "স্বাধীনতা",
+    "পতাকা", "জাতীয়", "সঙ্গীত", "বছর", "মাস", "সপ্তাহ", "ঘণ্টা", "মিনিট",
+    "আজকে", "কালকে", "এখানে", "ওখানে", "হবে", "হচ্ছে", "গেছে", "পরে",
+    "আগে", "সবাই", "অনেক", "খুব", "বেশি", "কম", "খারাপ", "অঙ্গ",
+    "সঙ্গ", "লক্ষ্মী", "ঐতিহাসিক", "দরজা", "পড়া", "ঈদ", "রমজান", "নামাজ",
+]
+
+priv const AUTOCORRECT: [(str, str); 141] = [
+    // English words typed in English spelling (Avro autocorrect
+    // famously turns "facebook" into ফেসবুক).
+    ("facebook", "ফেসবুক"), ("download", "ডাউনলোড"),
+    ("computer", "কম্পিউটার"), ("internet", "ইন্টারনেট"),
+    ("mobile", "মোবাইল"), ("software", "সফটওয়্যার"),
+    ("website", "ওয়েবসাইট"), ("email", "ইমেইল"),
+    ("online", "অনলাইন"), ("video", "ভিডিও"),
+    ("youtube", "ইউটিউব"), ("google", "গুগল"),
+    ("whatsapp", "হোয়াটসঅ্যাপ"), ("messenger", "মেসেঞ্জার"),
+    ("instagram", "ইনস্টাগ্রাম"), ("twitter", "টুইটার"),
+    ("laptop", "ল্যাপটপ"), ("keyboard", "কীবোর্ড"),
+    ("mouse", "মাউস"), ("phone", "ফোন"), ("photo", "ফটো"),
+    ("camera", "ক্যামেরা"), ("hello", "হ্যালো"),
+    ("thanks", "ধন্যবাদ"), ("sorry", "সরি"), ("please", "প্লিজ"),
+    ("ok", "ওকে"), ("bye", "বাই"), ("school", "স্কুল"),
+    ("college", "কলেজ"), ("university", "বিশ্ববিদ্যালয়"),
+    ("office", "অফিস"), ("minute", "মিনিট"), ("second", "সেকেন্ড"),
+    ("exam", "পরীক্ষা"), ("result", "ফলাফল"),
+    // Scheme exceptions: the documented spelling alone produces a
+    // different word, so Avro's dictionary fixes these too.
+    ("dhonnobad", "ধন্যবাদ"), ("bhalobasha", "ভালোবাসা"),
+    ("valobasha", "ভালোবাসা"), ("bhalobashi", "ভালোবাসি"),
+    ("krishno", "কৃষ্ণ"), ("krishna", "কৃষ্ণ"),
+    ("chand", "চাঁদ"), ("cha", "চা"), ("jodi", "যদি"),
+    ("shundor", "সুন্দর"), ("manush", "মানুষ"), ("shomoy", "সময়"),
+    ("onggo", "অঙ্গ"), ("songgo", "সঙ্গ"), ("amra", "আমরা"),
+    ("tomra", "তোমরা"), ("tomader", "তোমাদের"),
+    ("dorja", "দরজা"), ("boro", "বড়"), ("pora", "পড়া"),
+    ("chhoto", "ছোট"), ("lokkhmi", "লক্ষ্মী"),
+    ("oitihasik", "ঐতিহাসিক"), ("dhaka", "ঢাকা"),
+    ("kothay", "কোথায়"), ("keno", "কেন"), ("jokhon", "যখন"),
+    ("shob", "সব"), ("shobai", "সবাই"), ("thanda", "ঠান্ডা"),
+    ("shohoj", "সহজ"), ("kothin", "কঠিন"), ("shotto", "সত্য"),
+    ("sotto", "সত্য"), ("taka", "টাকা"), ("dokan", "দোকান"),
+    ("gari", "গাড়ি"), ("basha", "বাসা"), ("bari", "বাড়ি"),
+    ("nodi", "নদী"), ("pahar", "পাহাড়"), ("brishti", "বৃষ্টি"),
+    ("rod", "রোদ"), ("biral", "বিড়াল"), ("bon", "বোন"),
+    ("daktar", "ডাক্তার"), ("rogi", "রোগী"),
+    ("hashpatal", "হাসপাতাল"), ("oshudh", "ওষুধ"),
+    ("juddho", "যুদ্ধ"), ("shadhinota", "স্বাধীনতা"),
+    ("jatiyo", "জাতীয়"), ("shongit", "সঙ্গীত"),
+    ("bhugol", "ভূগোল"), ("gonit", "গণিত"),
+    ("ingreji", "ইংরেজি"), ("porikkha", "পরীক্ষা"),
+    ("chakri", "চাকরি"), ("bebsha", "ব্যবসা"),
+    ("byabsha", "ব্যবসা"), ("shobha", "সভা"),
+    ("shomossha", "সমস্যা"), ("shomadhan", "সমাধান"),
+    ("jibon", "জীবন"), ("mrittu", "মৃত্যু"),
+    ("dukkho", "দুঃখ"), ("shukh", "সুখ"), ("shubho", "শুভ"),
+    ("shuvo", "শুভ"), ("eid", "ঈদ"), ("ramadan", "রমজান"),
+    ("roja", "রোজা"), ("namaz", "নামাজ"), ("mash", "মাস"),
+    ("shoptaho", "সপ্তাহ"), ("soptaho", "সপ্তাহ"),
+    ("ghonta", "ঘণ্টা"), ("ajke", "আজকে"), ("kalke", "কালকে"),
+    ("okhane", "ওখানে"), ("kothao", "কোথাও"), ("ora", "ওরা"),
+    ("tomar", "তোমার"), ("she", "সে"), ("aam", "আম"),
+    ("aalu", "আলু"), ("aakash", "আকাশ"), ("baari", "বাড়ি"),
+    ("korbo", "করবো"), ("korchi", "করছি"), ("esheche", "এসেছে"),
+    ("bolche", "বলছে"), ("dekhchi", "দেখছি"),
+    ("shunchi", "শুনছি"), ("quran", "কুরআন"),
+    ("allah", "আল্লাহ"), ("bismillah", "বিসমিল্লাহ"),
+    ("kono", "কোনো"), ("doa", "দোয়া"), ("grriho", "গৃহ"),
+    ("griho", "গৃহ"), ("shokal", "সকাল"),
+    ("swadhinota", "স্বাধীনতা"), ("byakti", "ব্যক্তি"),
+    ("du:kho", "দুঃখ"),
+]
+
+/// The built-in autocorrect entry for one typed word, if any.
+/// `autocorrect_word("facebook")` is `.Some("ফেসবুক")`.
+pub fn autocorrect_word(word: str) -> Option<str> {
+    for i in 0..AUTOCORRECT.len() {
+        if AUTOCORRECT[i].0 == word {
+            return .Some(AUTOCORRECT[i].1.clone())
+        }
+    }
+    .None
+}
+
+/// All built-in autocorrect entries as (typed, produced) pairs.
+pub fn autocorrect_entries() -> Vec<(str, str)> {
+    let out = Vec.new<(str, str)>()
+    for i in 0..AUTOCORRECT.len() {
+        out.push((AUTOCORRECT[i].0.clone(), AUTOCORRECT[i].1.clone()))
+    }
+    out
+}
+
+/// The embedded common-word list used for suggestions and
+/// spell-checking. Small and original by design; see the file
+/// header for why no large dictionary is bundled.
+pub fn dictionary_words() -> Vec<str> {
+    let out = Vec.new<str>()
+    for i in 0..WORDS.len() {
+        out.push(WORDS[i].clone())
+    }
+    out
+}
+
+/// True if `word` (Bangla) is in the embedded word list.
+pub fn is_in_dictionary(word: str) -> bool {
+    for i in 0..WORDS.len() {
+        if WORDS[i] == word { return true }
+    }
+    false
+}
+
+fn edit_distance(a: str, b: str) -> u64 {
+    let xs = cps(a)
+    let ys = cps(b)
+    let prev = Vec.new<u64>()
+    for j in 0..ys.len() + 1 {
+        prev.push(j)
+    }
+    for i in 1..xs.len() + 1 {
+        let cur = Vec.new<u64>()
+        cur.push(i)
+        for j in 1..ys.len() + 1 {
+            let cost: u64 = if xs[i - 1] == ys[j - 1] { 0 } else { 1 }
+            let del = prev[j] + 1
+            let ins = cur[j - 1] + 1
+            let sub = prev[j - 1] + cost
+            let best = if del < ins { del } else { ins }
+            cur.push(if sub < best { sub } else { best })
+        }
+        prev = cur
+    }
+    prev[ys.len()]
+}
+
+fn push_unique(mut list: Vec<str>, item: str) {
+    for i in 0..list.len() {
+        if list[i] == item { return }
+    }
+    list.push(item.clone())
+}
+
+/// Ranked Bangla candidates for phonetic input being typed, the
+/// way Avro's preview window offers suggestions: the autocorrect
+/// form first, then the plain scheme conversion, then dictionary
+/// words whose phonetic spelling starts with the input, then
+/// near-miss dictionary words. At most 8 candidates.
+/// `suggest("bhalo")` starts with "ভালো"; `suggest("dhonno")`
+/// includes "ধন্যবাদ".
+pub fn suggest(input: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    if input == "" { return out }
+    let hit = autocorrect_word(input)
+    if hit.is_some() { push_unique(mut out, hit ?? "") }
+    push_unique(mut out, transliterate(input))
+    push_unique(mut out, transliterate_raw(input))
+    // Autocorrect keys the input is a prefix of (typing "dhonno"
+    // suggests ধন্যবাদ from the dhonnobad entry).
+    for i in 0..AUTOCORRECT.len() {
+        if out.len() >= 8 { break }
+        if AUTOCORRECT[i].0.starts_with(input) && AUTOCORRECT[i].0 != input {
+            push_unique(mut out, AUTOCORRECT[i].1.clone())
+        }
+    }
+    // Dictionary words whose reverse-phonetic spelling has the
+    // input as a prefix (typing "bhalo" suggests ভালোবাসা too).
+    for i in 0..WORDS.len() {
+        if out.len() >= 8 { break }
+        let rev = bangla_to_phonetic(WORDS[i])
+        if rev.starts_with(input) && rev != input {
+            push_unique(mut out, WORDS[i].clone())
+        }
+    }
+    // Near misses by edit distance on the phonetic spelling.
+    for i in 0..WORDS.len() {
+        if out.len() >= 8 { break }
+        let rev = bangla_to_phonetic(WORDS[i])
+        if edit_distance(rev, input) <= 2 {
+            push_unique(mut out, WORDS[i].clone())
+        }
+    }
+    out
+}
+
+/// Spell-check helper: dictionary words close to a (possibly
+/// misspelled) Bangla word, nearest first, at most 5. Returns an
+/// empty list when the word itself is in the dictionary.
+/// `spell_suggestions("বাংল")` includes "বাংলা".
+pub fn spell_suggestions(word: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    if is_in_dictionary(word) { return out }
+    let scored = Vec.new<(u64, str)>()
+    for i in 0..WORDS.len() {
+        let d = edit_distance(WORDS[i], word)
+        if d <= 2 {
+            scored.push((d, WORDS[i].clone()))
+        }
+    }
+    // Simple insertion sort by distance; the list is tiny.
+    for i in 1..scored.len() {
+        let j = i
+        loop {
+            if j == 0 || scored[j - 1].0 <= scored[j].0 { break }
+            let tmp = (scored[j - 1].0, scored[j - 1].1.clone())
+            scored[j - 1] = (scored[j].0, scored[j].1.clone())
+            scored[j] = tmp
+            j = j - 1
+        }
+    }
+    for i in 0..scored.len() {
+        if out.len() >= 5 { break }
+        out.push(scored[i].1.clone())
+    }
+    out
+}
