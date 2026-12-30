@@ -17,7 +17,7 @@ Keyboard into this package.
 |---|---|---|
 | Phonetic + autocorrect | `okhor.transliterate(s)` | `"ami bangla"` -> `আমি বাংলা` |
 | Scheme only, no dictionary | `okhor.transliterate_raw(s)` | `"dhonnobad"` -> `ধন্নবাদ` |
-| User autocorrect rules first | `okhor.transliterate_with(s, rules)` with `okhor.autocorrect_new()` / `okhor.autocorrect_add(mut rules, from, to)` | rules checked before the 142-entry built-in table |
+| User autocorrect rules first | `okhor.transliterate_with(s, rules)` with `okhor.autocorrect_new()` / `okhor.autocorrect_add(mut rules, from, to)` | rules checked before the 141-entry built-in table |
 | Fixed-layout typing | `okhor.convert_keys(layout, keys)` | `("probhat","vmi")` -> `আমি`; `("national","fhQVh")` -> `বাংলা` |
 | Fixed-layout + automation | `okhor.convert_keys_normalized(layout, keys)` | what an IME shell commits |
 | AltGr layer | `okhor.convert_keys_altgr(layout, keys)`, `okhor.layout_key(layout, key, layer)` (0 normal, 1 shift, 2 AltGr, 3 shift+AltGr) | `layout_key("probhat","a",0)` -> `া` |
