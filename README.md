@@ -1,4 +1,4 @@
-# Okhor (অক্ষর)
+# Okkhor (অক্ষর)
 
 An Avro Keyboard + OpenBangla Keyboard equivalent in [Blood](https://github.com/anomalyco/blood):
 Avro Phonetic transliteration, five fixed Bangla keyboard
@@ -6,7 +6,13 @@ layouts, typing automation, suggestions/autocorrect, and
 reverse phonetic conversion — as a pure, capability-free
 Blood library (`caps: []`).
 
-Okhor is an **original clean-room implementation**. It was
+**Name.** *Okkhor* is the correct Banglish (Romanised
+Bengali) spelling of অক্ষর ("letter/syllable"). Typing
+follows the documented Avro Phonetic scheme (see the
+scheme highlights under *API* below, and
+`phonetic_scheme()`).
+
+Okkhor is an **original clean-room implementation**. It was
 written from the documented Avro Phonetic scheme and the
 factual, published key legends of the fixed layouts. No
 source code or dictionary/data files were copied from
@@ -26,13 +32,13 @@ approval (see `docs/ROADMAP.md`).
 namespace app
 
 pub fn main() {
-    let _ = dbg(okhor.transliterate("ami bangla bhalobashi"))
+    let _ = dbg(okkhor.transliterate("ami bangla bhalobashi"))
     // আমি বাংলা ভালোবাসি
-    let _ = dbg(okhor.transliterate("kemon acho"))
+    let _ = dbg(okkhor.transliterate("kemon acho"))
     // কেমন আছো
-    let _ = dbg(okhor.bangla_to_phonetic("আমি"))
+    let _ = dbg(okkhor.bangla_to_phonetic("আমি"))
     // ami
-    let _ = dbg(okhor.convert_keys("probhat", "vmi"))
+    let _ = dbg(okkhor.convert_keys("probhat", "vmi"))
     // আমি
 }
 ```
@@ -42,15 +48,15 @@ Blood toolchain install, e.g. `blood toolchain install 0.0.26`;
 use that binary, not a bare copy — see `docs/ANALYSIS.md`):
 
 ```
-blood run okhor.examples.demo
+blood run okkhor.examples.demo
 ```
 
 A second, larger probe of edge cases lives in
-`examples/probe.blood` (`blood run okhor.examples.probe`).
+`examples/probe.blood` (`blood run okkhor.examples.probe`).
 
 ## API
 
-Namespace `okhor`, version `0.1.0` (`okhor.version()`).
+Namespace `okkhor`, version `0.1.0` (`okkhor.version()`).
 
 ### Avro Phonetic — English -> Bangla
 
@@ -148,12 +154,12 @@ network use at runtime, no capabilities.
 
 ## Layout of this package
 
-- `src/okhor.blood` — phonetic engine, digits, user rules
+- `src/okkhor.blood` — phonetic engine, digits, user rules
 - `src/dictionary.blood` — word list, autocorrect, suggest/spell
 - `src/layouts.blood` — five fixed layouts + key conversion
 - `src/automation.blood` — typing automation
 - `src/reverse.blood` — Bangla -> Latin phonetic
-- `tests/okhor_tests.blood` — exact-Unicode test suite
+- `tests/okkhor_tests.blood` — exact-Unicode test suite
 - `examples/demo.blood`, `examples/probe.blood` — runnable demos
 - `docs/ANALYSIS.md`, `docs/ROADMAP.md` — reference analysis, roadmap
 

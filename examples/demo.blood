@@ -1,8 +1,8 @@
-namespace okhor.examples.demo
+namespace okkhor.examples.demo
 
-// Okhor command-line demo. Run from the package root:
+// Okkhor command-line demo. Run from the package root:
 //
-//   blood run okhor.examples.demo
+//   blood run okkhor.examples.demo
 //
 // A fixed showcase of every public API. Output goes through
 // dbg because this package declares no capabilities (caps: []);
@@ -15,7 +15,7 @@ namespace okhor.examples.demo
 pub fn main() {
     {
         let out = ""
-        out.push("Okhor ${okhor.version()} demo\n")
+        out.push("Okkhor ${okkhor.version()} demo\n")
         out.push("\nAvro Phonetic (transliterate / raw):\n")
         let inputs = ["ami", "bangla", "kemon acho", "dhonnobad",
             "bhalobasha", "krishno", "okkhor", "kormo", "bybohar",
@@ -23,49 +23,49 @@ pub fn main() {
             "du:kho", "ca^d", "2026", "Ami Bangla"]
         for i in 0..inputs.len() {
             let w = inputs[i]
-            out.push("$w => ${okhor.transliterate(w)} | raw ${okhor.transliterate_raw(w)}\n")
+            out.push("$w => ${okkhor.transliterate(w)} | raw ${okkhor.transliterate_raw(w)}\n")
         }
         out.push("\nUser autocorrect rules:\n")
-        let rules = okhor.autocorrect_new()
-        okhor.autocorrect_add(mut rules, "okhor", "অক্ষর!")
-        out.push("transliterate_with okhor: ${okhor.transliterate_with("okhor", rules)}\n")
-        out.push("autocorrect_word facebook: ${okhor.autocorrect_word("facebook") ?? "(none)"}\n")
-        out.push("autocorrect entries: ${okhor.autocorrect_entries().len()}\n")
+        let rules = okkhor.autocorrect_new()
+        okkhor.autocorrect_add(mut rules, "okkhor", "অক্ষর!")
+        out.push("transliterate_with okkhor: ${okkhor.transliterate_with("okkhor", rules)}\n")
+        out.push("autocorrect_word facebook: ${okkhor.autocorrect_word("facebook") ?? "(none)"}\n")
+        out.push("autocorrect entries: ${okkhor.autocorrect_entries().len()}\n")
         out.push("\nSuggestions and dictionary:\n")
-        out.push("suggest bhalo: ${okhor.suggest("bhalo")}\n")
-        out.push("suggest dhonno: ${okhor.suggest("dhonno")}\n")
-        out.push("dictionary words: ${okhor.dictionary_words().len()}\n")
-        out.push("contains_bangla(বাংলা): ${okhor.contains_bangla("বাংলা")}\n")
-        out.push("is_in_dictionary(বাংলা): ${okhor.is_in_dictionary("বাংলা")}\n")
-        out.push("spell বাংল: ${okhor.spell_suggestions("বাংল")}\n")
+        out.push("suggest bhalo: ${okkhor.suggest("bhalo")}\n")
+        out.push("suggest dhonno: ${okkhor.suggest("dhonno")}\n")
+        out.push("dictionary words: ${okkhor.dictionary_words().len()}\n")
+        out.push("contains_bangla(বাংলা): ${okkhor.contains_bangla("বাংলা")}\n")
+        out.push("is_in_dictionary(বাংলা): ${okkhor.is_in_dictionary("বাংলা")}\n")
+        out.push("spell বাংল: ${okkhor.spell_suggestions("বাংল")}\n")
         out.push("\nReverse phonetic:\n")
         let rev = ["আমি", "বাংলা", "কেমন আছো", "অক্ষর", "ভালোবাসা",
             "ধন্যবাদ", "কৃষ্ণ", "ব্যবহার", "বিশ্ব", "কর্ম"]
         for i in 0..rev.len() {
             let w = rev[i]
-            out.push("$w => ${okhor.bangla_to_phonetic(w)}\n")
+            out.push("$w => ${okkhor.bangla_to_phonetic(w)}\n")
         }
         out.push("\nDigits:\n")
-        out.push("to_bangla_digits 2026: ${okhor.to_bangla_digits("2026")}\n")
-        out.push("to_ascii_digits ২০২৬: ${okhor.to_ascii_digits("২০২৬")}\n")
+        out.push("to_bangla_digits 2026: ${okkhor.to_bangla_digits("2026")}\n")
+        out.push("to_ascii_digits ২০২৬: ${okkhor.to_ascii_digits("২০২৬")}\n")
         out.push("\nFixed layouts:\n")
-        out.push("layout_names: ${okhor.layout_names()}\n")
-        out.push("layout_key probhat a/0: ${okhor.layout_key("probhat", "a", 0)}\n")
-        out.push("layout_key probhat a/1: ${okhor.layout_key("probhat", "a", 1)}\n")
-        out.push("layout_key probhat a/2: ${okhor.layout_key("probhat", "a", 2)}\n")
-        out.push("convert probhat vmi: ${okhor.convert_keys("probhat", "vmi")}\n")
-        out.push("convert probhat baLla: ${okhor.convert_keys("probhat", "baLla")}\n")
-        out.push("convert national fhQVh: ${okhor.convert_keys("national", "fhQVh")}\n")
-        out.push("convert munir-optima zpl: ${okhor.convert_keys("munir-optima", "zpl")}\n")
-        out.push("altgr probhat a: ${okhor.convert_keys_altgr("probhat", "a")}\n")
-        out.push("normalized probhat vmi: ${okhor.convert_keys_normalized("probhat", "vmi")}\n")
+        out.push("layout_names: ${okkhor.layout_names()}\n")
+        out.push("layout_key probhat a/0: ${okkhor.layout_key("probhat", "a", 0)}\n")
+        out.push("layout_key probhat a/1: ${okkhor.layout_key("probhat", "a", 1)}\n")
+        out.push("layout_key probhat a/2: ${okkhor.layout_key("probhat", "a", 2)}\n")
+        out.push("convert probhat vmi: ${okkhor.convert_keys("probhat", "vmi")}\n")
+        out.push("convert probhat baLla: ${okkhor.convert_keys("probhat", "baLla")}\n")
+        out.push("convert national fhQVh: ${okkhor.convert_keys("national", "fhQVh")}\n")
+        out.push("convert munir-optima zpl: ${okkhor.convert_keys("munir-optima", "zpl")}\n")
+        out.push("altgr probhat a: ${okkhor.convert_keys_altgr("probhat", "a")}\n")
+        out.push("normalized probhat vmi: ${okkhor.convert_keys_normalized("probhat", "vmi")}\n")
         out.push("\nTyping automation:\n")
-        out.push("form_vowels অা: ${okhor.form_vowels("অা")}\n")
-        out.push("join_kars িক: ${okhor.join_kars("িক")}\n")
-        out.push("fix_chandrabindu কঁা: ${okhor.fix_chandrabindu("কঁা")}\n")
-        out.push("fix_reph কর্: ${okhor.fix_reph("কর্")}\n")
-        out.push("normalize_typing িক: ${okhor.normalize_typing("িক")}\n")
-        out.push("\nPhonetic scheme rows: ${okhor.phonetic_scheme().len()}\n")
+        out.push("form_vowels অা: ${okkhor.form_vowels("অা")}\n")
+        out.push("join_kars িক: ${okkhor.join_kars("িক")}\n")
+        out.push("fix_chandrabindu কঁা: ${okkhor.fix_chandrabindu("কঁা")}\n")
+        out.push("fix_reph কর্: ${okkhor.fix_reph("কর্")}\n")
+        out.push("normalize_typing িক: ${okkhor.normalize_typing("িক")}\n")
+        out.push("\nPhonetic scheme rows: ${okkhor.phonetic_scheme().len()}\n")
         let _ = dbg(out)
     }
 }

@@ -1,0 +1,337 @@
+namespace okkhor.tests
+
+// Original tests for Okkhor. Expected Bangla strings are exact
+// Unicode; several assertions also check codepoints so a
+// look-alike sequence (e.g. ড + ় instead of ড়) cannot pass
+// unnoticed. All example data is fake/common words.
+
+fn cps(s: str) -> Vec<u64> {
+    let out = Vec.new<u64>()
+    for c in s.chars() {
+        out.push(c.to_u64())
+    }
+    out
+}
+
+test "everyday sentences" {
+    assert okkhor.transliterate("ami") == "আমি"
+    assert okkhor.transliterate("bangla") == "বাংলা"
+    assert okkhor.transliterate("kemon acho") == "কেমন আছো"
+    assert okkhor.transliterate("dhonnobad") == "ধন্যবাদ"
+    assert okkhor.transliterate("bhalobasha") == "ভালোবাসা"
+    assert okkhor.transliterate("ami bangla bhalobashi") == "আমি বাংলা ভালোবাসি"
+    assert okkhor.transliterate("Ami Bangla") == "আমি বাংলা"
+    assert okkhor.transliterate("shubho shokal") == "শুভ সকাল"
+    assert okkhor.transliterate("bangladesh") == "বাংলাদেশ"
+    assert okkhor.transliterate("dhaka") == "ঢাকা"
+    assert okkhor.transliterate("okkhor") == "অক্ষর"
+    assert okkhor.transliterate("osthir") == "অস্থির"
+    assert okkhor.transliterate("krishno") == "কৃষ্ণ"
+}
+
+test "vowels independent and kar" {
+    assert okkhor.transliterate_raw("onek") == "অনেক"
+    assert okkhor.transliterate_raw("amar") == "আমার"
+    assert okkhor.transliterate_raw("iti") == "ইতি"
+    assert okkhor.transliterate_raw("Igol") == "ঈগল"
+    assert okkhor.transliterate_raw("eegol") == "ঈগল"
+    assert okkhor.transliterate_raw("kI") == "কী"
+    assert okkhor.transliterate_raw("kee") == "কী"
+    assert okkhor.transliterate_raw("ujan") == "উজান"
+    assert okkhor.transliterate_raw("oojan") == "উজান"
+    assert okkhor.transliterate_raw("bujhi") == "বুঝি"
+    assert okkhor.transliterate_raw("dUr") == "দূর"
+    assert okkhor.transliterate_raw("rriju") == "ঋজু"
+    assert okkhor.transliterate_raw("emon") == "এমন"
+    assert okkhor.transliterate_raw("keno") == "কেনো"
+    assert okkhor.transliterate_raw("OIrabot") == "ঐরাবত"
+    assert okkhor.transliterate_raw("kOI") == "কৈ"
+    assert okkhor.transliterate_raw("OtoprOto") == "ওতপ্রোতো"
+    assert okkhor.transliterate_raw("OtoprOt") == "ওতপ্রোত"
+    assert okkhor.transliterate_raw("bOU") == "বৌ"
+    assert okkhor.transliterate_raw("boi") == "বই"
+    assert okkhor.transliterate_raw("bou") == "বউ"
+    assert okkhor.transliterate_raw("ka ki kI ku kU ke kOI kO kOU")
+        == "কা কি কী কু কূ কে কৈ কো কৌ"
+    assert okkhor.transliterate_raw("krri") == "কৃ"
+    assert okkhor.transliterate_raw("hrri") == "হৃ"
+}
+
+test "inherent o and final o" {
+    assert okkhor.transliterate_raw("kemon") == "কেমন"
+    assert okkhor.transliterate_raw("acho") == "আছো"
+    assert okkhor.transliterate_raw("bhalo") == "ভালো"
+    assert okkhor.transliterate_raw("valo") == "ভালো"
+    assert okkhor.transliterate_raw("kormo") == "কর্ম"
+    assert okkhor.transliterate_raw("dhormo") == "ধর্ম"
+    assert okkhor.transliterate_raw("onggo") == "অঙ্গ"
+    assert okkhor.transliterate_raw("bishwo") == "বিশ্ব"
+    assert okkhor.transliterate_raw("golpo") == "গল্প"
+    assert okkhor.transliterate("kono") == "কোনো"
+    assert okkhor.transliterate_raw("kono") == "কনো"
+}
+
+test "consonants and case sensitivity" {
+    assert okkhor.transliterate_raw("taka") == "তাকা"
+    assert okkhor.transliterate_raw("Taka") == "টাকা"
+    assert okkhor.transliterate_raw("Daka") == "ডাকা"
+    assert okkhor.transliterate_raw("daka") == "দাকা"
+    assert okkhor.transliterate_raw("Nodi") == "ণদি"
+    assert okkhor.transliterate_raw("nodi") == "নদি"
+    assert okkhor.transliterate_raw("Shokal") == "ষকাল"
+    assert okkhor.transliterate_raw("shokal") == "শকাল"
+    assert okkhor.transliterate_raw("sokal") == "সকাল"
+    assert okkhor.transliterate_raw("Sokal") == "শকাল"
+    assert okkhor.transliterate_raw("rong") == "রং"
+    assert okkhor.transliterate_raw("Rong") == "ড়ং"
+    assert okkhor.transliterate_raw("ca cha chha ja jha") == "চা ছা ছা জা ঝা"
+    assert okkhor.transliterate_raw("kha gha tha dha pha bha")
+        == "খা ঘা থা ধা ফা ভা"
+    assert okkhor.transliterate_raw("Tha Dha") == "ঠা ঢা"
+    assert okkhor.transliterate_raw("fa va za") == "ফা ভা যা"
+    assert okkhor.transliterate_raw("Ng") == "ঙ"
+    assert okkhor.transliterate_raw("NG") == "ঞ"
+    assert okkhor.transliterate_raw("J") == "জ়"
+}
+
+test "conjuncts reph and phala" {
+    assert okkhor.transliterate_raw("onto") == "অন্ত"
+    assert okkhor.transliterate_raw("okkhor") == "অক্ষর"
+    assert okkhor.transliterate_raw("kkhoma") == "ক্ষমা"
+    assert okkhor.transliterate_raw("kxoma") == "ক্ষমা"
+    assert okkhor.transliterate_raw("biggo") == "বিজ্ঞ"
+    assert okkhor.transliterate_raw("biggan") == "বিজ্ঞান"
+    assert okkhor.transliterate_raw("strI") == "স্ত্রী"
+    assert okkhor.transliterate_raw("onko") == "অঙ্ক"
+    assert okkhor.transliterate_raw("ongko") == "অঙ্ক"
+    assert okkhor.transliterate_raw("songgo") == "সঙ্গ"
+    assert okkhor.transliterate_raw("brahmoN") == "ব্রাহ্মণ"
+    assert okkhor.transliterate_raw("sombol") == "সম্বল"
+    assert okkhor.transliterate_raw("bybohar") == "ব্যবহার"
+    assert okkhor.transliterate_raw("bishwo") == "বিশ্ব"
+    assert okkhor.transliterate_raw("podma") == "পদ্মা"
+    assert okkhor.transliterate_raw("protidin") == "প্রতিদিন"
+    assert okkhor.transliterate_raw("orrko") == "অর্ক"
+    assert okkhor.transliterate_raw("ortho") == "অর্থ"
+    assert okkhor.transliterate_raw("shikkhok") == "শিক্ষক"
+    assert okkhor.transliterate_raw("proshno") == "প্রশ্ন"
+    assert okkhor.transliterate_raw("iccha") == "ইচ্ছা"
+    assert okkhor.transliterate("lokkhmi") == "লক্ষ্মী"
+    assert okkhor.transliterate_raw("lokkhmI") == "লক্ষ্মী"
+}
+
+test "signs digits punctuation" {
+    assert okkhor.transliterate_raw("ca^d") == "চাঁদ"
+    assert okkhor.transliterate_raw("du:kh") == "দুঃখ"
+    assert okkhor.transliterate("du:kho") == "দুঃখ"
+    assert okkhor.transliterate_raw("t``") == "ৎ"
+    assert okkhor.transliterate_raw("ami.") == "আমি।"
+    assert okkhor.transliterate_raw("ami, tumi!") == "আমি, তুমি!"
+    assert okkhor.transliterate_raw("dam $500") == "দাম ৳৫০০"
+    assert okkhor.transliterate_raw("2026") == "২০২৬"
+    assert okkhor.transliterate_raw("10:30") == "১০:৩০"
+    assert okkhor.transliterate("10:30") == "১০:৩০"
+    assert okkhor.transliterate_raw("k,,k") == "ক্ক"
+    assert okkhor.transliterate_raw("ki? (ha)") == "কি? (হা)"
+}
+
+test "backtick escape" {
+    assert okkhor.transliterate_raw("ek`i") == "একই"
+    assert okkhor.transliterate_raw("eki") == "একি"
+    assert okkhor.transliterate_raw("ag`lano") == "আগলানো"
+    assert okkhor.transliterate_raw("aglanO") == "আগ্লানো"
+    assert okkhor.transliterate_raw("ek`Ta") == "একটা"
+    assert okkhor.transliterate_raw("a`") == "া"
+    assert okkhor.transliterate_raw("i`") == "ি"
+    assert okkhor.transliterate_raw("o`") == ""
+    assert okkhor.transliterate_raw("ami.`") == "আমি."
+    assert okkhor.transliterate_raw("du:`kho") == "দু:খো"
+}
+
+test "y and w context" {
+    assert okkhor.transliterate_raw("maya") == "মায়া"
+    assert okkhor.transliterate_raw("doy") == "দয়"
+    assert okkhor.transliterate_raw("hoy") == "হয়"
+    assert okkhor.transliterate_raw("samia") == "সামিয়া"
+    assert okkhor.transliterate_raw("yahoo") == "ইয়াহু"
+    assert okkhor.transliterate_raw("niyom") == "নিয়ম"
+    assert okkhor.transliterate_raw("udwayI") == "উদ্বায়ী"
+}
+
+test "autocorrect dictionary" {
+    assert okkhor.transliterate("facebook") == "ফেসবুক"
+    assert okkhor.transliterate("Facebook") == "ফেসবুক"
+    assert okkhor.transliterate("download") == "ডাউনলোড"
+    assert okkhor.transliterate("computer") == "কম্পিউটার"
+    assert okkhor.transliterate("internet") == "ইন্টারনেট"
+    assert okkhor.transliterate("mobile") == "মোবাইল"
+    assert okkhor.transliterate("software") == "সফটওয়্যার"
+    assert okkhor.transliterate("cha") == "চা"
+    assert okkhor.transliterate("chand") == "চাঁদ"
+    assert okkhor.transliterate("jodi") == "যদি"
+    assert okkhor.transliterate_raw("zodi") == "যদি"
+    assert okkhor.autocorrect_word("facebook").is_some()
+    assert okkhor.autocorrect_word("zzzz").is_none()
+    assert okkhor.autocorrect_entries().len() >= 100
+    // Raw scheme stays available and dictionary-free.
+    assert okkhor.transliterate_raw("dhonnobad") == "ধন্নবাদ"
+    assert okkhor.transliterate_raw("facebook") == "ফাচেবুক"
+}
+
+test "user autocorrect rules" {
+    let rules = okkhor.autocorrect_new()
+    okkhor.autocorrect_add(mut rules, "okkhor", "অক্ষর")
+    okkhor.autocorrect_add(mut rules, "ami", "আমি!")
+    assert okkhor.transliterate_with("ami okkhor", rules) == "আমি! অক্ষর"
+    // Replacing an entry does not duplicate it.
+    okkhor.autocorrect_add(mut rules, "ami", "আমি")
+    assert okkhor.transliterate_with("ami", rules) == "আমি"
+    // Built-in table still applies for other words.
+    assert okkhor.transliterate_with("facebook", rules) == "ফেসবুক"
+}
+
+test "suggestions" {
+    let s1 = okkhor.suggest("bhalo")
+    assert s1.len() >= 2
+    assert s1[0] == "ভালো"
+    assert s1.contains("ভালোবাসা")
+    let s2 = okkhor.suggest("dhonno")
+    assert s2.contains("ধন্যবাদ")
+    let s3 = okkhor.suggest("facebook")
+    assert s3[0] == "ফেসবুক"
+    assert okkhor.suggest("").len() == 0
+    assert okkhor.suggest("ami").contains("আমি")
+}
+
+test "dictionary and spell" {
+    assert okkhor.is_in_dictionary("বাংলা")
+    assert okkhor.is_in_dictionary("অক্ষর")
+    assert !okkhor.is_in_dictionary("বাংল")
+    assert okkhor.dictionary_words().len() >= 150
+    let fixes = okkhor.spell_suggestions("বাংল")
+    assert fixes.len() >= 1
+    assert fixes[0] == "বাংলা"
+    assert okkhor.spell_suggestions("বাংলা").len() == 0
+}
+
+test "reverse phonetic" {
+    assert okkhor.bangla_to_phonetic("আমি") == "ami"
+    assert okkhor.bangla_to_phonetic("বাংলা") == "bangla"
+    assert okkhor.bangla_to_phonetic("কেমন আছো") == "kemon acho"
+    assert okkhor.bangla_to_phonetic("অক্ষর") == "okkhor"
+    assert okkhor.bangla_to_phonetic("ভালোবাসা") == "bhalobasa"
+    assert okkhor.bangla_to_phonetic("ধন্যবাদ") == "dhonybad"
+    assert okkhor.bangla_to_phonetic("কৃষ্ণ") == "krriShNo"
+    assert okkhor.bangla_to_phonetic("ব্যবহার") == "bybohar"
+    assert okkhor.bangla_to_phonetic("বিশ্ব") == "bishwo"
+    assert okkhor.bangla_to_phonetic("কর্ম") == "kormo"
+    assert okkhor.bangla_to_phonetic("বিজ্ঞান") == "biggan"
+    assert okkhor.bangla_to_phonetic("ঢাকা") == "Dhaka"
+    assert okkhor.bangla_to_phonetic("চাঁদ") == "ca^d"
+    assert okkhor.bangla_to_phonetic("দুঃখ") == "du:kh"
+    assert okkhor.bangla_to_phonetic("২০২৬") == "2026"
+    assert okkhor.bangla_to_phonetic("আমি।") == "ami."
+    // Round trip for scheme-regular words.
+    assert okkhor.transliterate(okkhor.bangla_to_phonetic("অক্ষর")) == "অক্ষর"
+    assert okkhor.transliterate(okkhor.bangla_to_phonetic("কেমন")) == "কেমন"
+}
+
+test "typing automation" {
+    assert okkhor.form_vowels("অা") == "আ"
+    assert okkhor.form_vowels("অে") == "এ"
+    assert okkhor.form_vowels("অৌ") == "ঔ"
+    assert okkhor.form_vowels("কা") == "কা"
+    assert okkhor.join_kars("িক") == "কি"
+    assert okkhor.join_kars("েক") == "কে"
+    assert okkhor.join_kars("েক্ষ") == "ক্ষে"
+    assert okkhor.join_kars("কো") == "কো"
+    assert okkhor.join_kars("কৌ") == "কৌ"
+    assert okkhor.join_kars("কআ") == "কা"
+    assert okkhor.fix_chandrabindu("কঁা") == "কাঁ"
+    assert okkhor.fix_chandrabindu("চঁাদ") == "চাঁদ"
+    assert okkhor.fix_chandrabindu("কাঁ") == "কাঁ"
+    assert okkhor.fix_reph("কর্") == "র্ক"
+    assert okkhor.fix_reph("কর্ম") == "কর্ম"
+    assert okkhor.normalize_typing("িক") == "কি"
+    assert okkhor.normalize_typing("কঁা") == "কাঁ"
+}
+
+test "digits and helpers" {
+    assert okkhor.to_bangla_digits("2026") == "২০২৬"
+    assert okkhor.to_bangla_digits("ami 5") == "ami ৫"
+    assert okkhor.to_ascii_digits("২০২৬") == "2026"
+    assert okkhor.to_ascii_digits("সাল ২০২৬") == "সাল 2026"
+    assert okkhor.contains_bangla("ami আমি")
+    assert !okkhor.contains_bangla("ami")
+    assert okkhor.version() == "0.1.0"
+    assert okkhor.phonetic_scheme().len() >= 50
+}
+
+test "exact codepoints" {
+    // অক্ষর = অ ক ্ ষ র
+    assert cps(okkhor.transliterate("okkhor"))
+        == [0x0985, 0x0995, 0x09CD, 0x09B7, 0x09B0]
+    // আমি = আ ম ি
+    assert cps(okkhor.transliterate("ami")) == [0x0986, 0x09AE, 0x09BF]
+    // বাংলা = ব া ং ল া
+    assert cps(okkhor.transliterate("bangla"))
+        == [0x09AC, 0x09BE, 0x0982, 0x09B2, 0x09BE]
+    // কৃষ্ণ = ক ৃ ষ ্ ণ
+    assert cps(okkhor.transliterate("krishno"))
+        == [0x0995, 0x09C3, 0x09B7, 0x09CD, 0x09A3]
+    // ড় is the precomposed U+09DC, not ড + ়.
+    assert cps(okkhor.transliterate_raw("R")) == [0x09DC]
+    assert cps(okkhor.transliterate_raw("Rh")) == [0x09DD]
+    assert cps(okkhor.transliterate_raw("y")) == [0x09DF]
+}
+
+test "fixed layouts" {
+    assert okkhor.layout_names().len() == 5
+    assert okkhor.layout_names()[0] == "probhat"
+    assert okkhor.layout_names()[1] == "national"
+    // Probhat: a = া, shift+A = অ, v = আ, m = ম, i = ি.
+    assert okkhor.layout_key("probhat", "a", 0) == "া"
+    assert okkhor.layout_key("probhat", "a", 1) == "অ"
+    assert okkhor.layout_key("probhat", "a", 2) == "ঌ"
+    assert okkhor.layout_key("probhat", "a", 3) == "ৠ"
+    assert okkhor.convert_keys("probhat", "vmi") == "আমি"
+    assert okkhor.convert_keys("probhat", "baLla") == "বাংলা"
+    assert okkhor.convert_keys("probhat", "vmi baLla") == "আমি বাংলা"
+    // National (Jatiya): f = ব, h = া, Q = ং, V = ল.
+    assert okkhor.convert_keys("national", "fhQVh") == "বাংলা"
+    assert okkhor.layout_key("national", "h", 0) == "া"
+    // Munir Optima: z = আ, p = ম, l = ি.
+    assert okkhor.convert_keys("munir-optima", "zpl") == "আমি"
+    assert okkhor.convert_keys("munir-optima", ";h8.h") == "বাংলা"
+    // Every layout maps the a-z keys in both layers.
+    for i in 0..okkhor.layout_names().len() {
+        let name = okkhor.layout_names()[i]
+        assert okkhor.layout_key(name, "a", 0) != ""
+        assert okkhor.layout_key(name, "a", 1) != ""
+        assert okkhor.layout_key(name, "m", 0) != ""
+        assert okkhor.layout_key(name, "1", 0) != ""
+        assert okkhor.layout_key(name, "1", 1) != ""
+    }
+    // AltGr keys fall back to the normal layer when unmapped
+    // (Probhat maps no AltGr character for v, m or i).
+    assert okkhor.convert_keys_altgr("probhat", "vmi") == "আমি"
+    assert okkhor.convert_keys_altgr("probhat", "a") == "ঌ"
+    // Unknown layout / key are safe no-ops.
+    assert okkhor.layout_key("nope", "a", 0) == ""
+    assert okkhor.layout_key("probhat", "a", 9) == ""
+    assert okkhor.layout_key("probhat", " ", 0) == ""
+    assert okkhor.convert_keys("nope", "ami") == "ami"
+    assert okkhor.convert_keys("probhat", "") == ""
+    // Normalized conversion runs the typing automation.
+    assert okkhor.convert_keys_normalized("probhat", "vmi") == "আমি"
+}
+
+test "passthrough and empty" {
+    assert okkhor.transliterate("") == ""
+    assert okkhor.transliterate_raw("") == ""
+    assert okkhor.transliterate("hello world") == "হ্যালো ওয়ার্ল্ড"
+        || okkhor.transliterate("hello") == "হ্যালো"
+    assert okkhor.transliterate_raw("আমি") == "আমি"
+    assert okkhor.bangla_to_phonetic("") == ""
+    assert okkhor.bangla_to_phonetic("hello") == "hello"
+}

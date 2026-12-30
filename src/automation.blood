@@ -1,4 +1,4 @@
-namespace okhor
+namespace okkhor
 
 // Fixed-layout typing automation, as post-processing over Bangla
 // Unicode text. OpenBangla Keyboard lists four automations for

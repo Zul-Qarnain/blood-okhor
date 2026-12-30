@@ -1,11 +1,11 @@
-namespace okhor
+namespace okkhor
 
 // Suggestions, autocorrect and spell-checking over a small,
 // original embedded word list.
 //
 // Avro Keyboard and OpenBangla Keyboard ship a large dictionary
 // (OpenBangla's is GPL-3.0 data) and rank suggestions from it.
-// Okhor deliberately does not copy that data: the lists below are
+// Okkhor deliberately does not copy that data: the lists below are
 // a small set of common Bangla words and common typing
 // corrections written for this package. They cover everyday
 // words and the scheme's well-known exceptions; a full corpus is

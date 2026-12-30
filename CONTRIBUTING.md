@@ -1,6 +1,6 @@
-# Contributing to Okhor
+# Contributing to Okkhor
 
-Okhor is a local, pre-release Blood package. Contributions
+Okkhor is a local, pre-release Blood package. Contributions
 are welcome under the rules below — they exist mainly to
 keep the package clean-room and honestly tested.
 
@@ -45,13 +45,13 @@ $B load .
 $B check        # must pass
 $B lint         # must report 0 findings
 $B test         # all tests must pass
-$B run okhor.examples.demo
+$B run okkhor.examples.demo
 ```
 
 - New public API must be exercised by `examples/demo.blood`
   or it will (correctly) trip the `unwired_export` lint.
 - New behavior needs tests before it is described as done.
-- Verify in a separate consumer package importing `okhor`
+- Verify in a separate consumer package importing `okkhor`
   by path for any API-signature change.
 
 ## Commit identity

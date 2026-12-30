@@ -1,8 +1,22 @@
 # Changelog
 
-All notable changes to Okhor are documented here. Format:
+All notable changes to Okkhor are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/), semantic
 versioning.
+
+## [Unreleased] — 2026-12-30
+
+### Renamed
+
+- Package, namespace, repository directory, and source/test
+  file names renamed to **Okkhor** — the correct Banglish
+  spelling of অক্ষর ("letter/syllable") — including the
+  `okkhor` package name in `package.blood`, namespace
+  `okkhor` in `src/okkhor.blood`, and example module paths
+  `okkhor.examples.demo` / `okkhor.examples.probe`.
+  Typing follows the documented Avro Phonetic scheme; no
+  behaviour, transliteration logic, layouts, dictionary,
+  or tests changed apart from names/paths.
 
 ## [0.1.0] — 2026-12-30
 
