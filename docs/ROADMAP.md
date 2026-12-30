@@ -5,8 +5,10 @@ Avro Phonetic engine, five fixed layouts, typing automation,
 suggestions/autocorrect/dictionary helpers, and reverse
 phonetic. Everything below is **not** in 0.1.0. Each item is
 written as a ready-to-file contributor issue with acceptance
-criteria. Nothing has been filed or published yet; Okhor is
-local-only until Shihab approves publishing.
+criteria. Nothing has been filed yet. Okhor 0.1.0 is
+published (GitHub `Zul-Qarnain/blood-okhor` and the
+blood.supply registry `zul-qarnain/okhor`); the publish
+issue at the end is done, the rest below remains roadmap.
 
 ## Issue: OS IME shell (Linux IBus)
 - File `okhor-ibus` as a separate downstream package that
@@ -77,11 +79,10 @@ local-only until Shihab approves publishing.
 - Acceptance: `add_word` + `suggest` round-trip test;
   built-in behavior unchanged when no words are added.
 
-## Issue: Publish to blood.supply (needs Shihab approval)
-- Steps: create GitHub repo under Shihab's account, push,
-  register/publish the package, verify a fresh consumer can
-  `blood pkg add okhor`.
-- Acceptance: consumer-by-registry (not by path) converts
-  "ami bangla" -> "আমি বাংলা"; version in README/CHANGELOG
-  matches the published tag. **Do not file/publish until
-  Shihab approves.**
+## Issue: Publish to blood.supply — DONE in 0.1.0 (2026-12-30)
+- GitHub repo `Zul-Qarnain/blood-okhor` (tag `v0.1.0`) and
+  blood.supply registry entry `zul-qarnain/okhor`.
+- Done criteria: consumer-by-registry `blood pkg add
+  zul-qarnain/okhor` (or the GitHub install line in the
+  README); version in README/CHANGELOG matches the
+  published tag.

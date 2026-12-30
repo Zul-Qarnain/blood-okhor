@@ -4,39 +4,11 @@ All notable changes to Okhor are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/), semantic
 versioning.
 
-## [Unreleased] — 2026-12-30
-
-### Added
-
-- Autocorrect entry `okhor` -> অক্ষর, so
-  `transliterate("okhor")` is অক্ষর and
-  `suggest("okhor")` starts with অক্ষর. Okhor is the
-  chosen project name for অক্ষর ("letter"); the strict
-  Avro Phonetic spelling is `okkhor`, which the scheme
-  alone already gives (`transliterate("okkhor")` is
-  অক্ষর), and like Avro's dictionary, Okhor's dictionary
-  also accepts the common spelling `okhor`. The raw
-  scheme is unchanged: `transliterate_raw("okhor")`
-  stays অখর (scheme only, no dictionary). Built-in
-  autocorrect table grows from 141 to 142 entries;
-  typing otherwise follows the documented Avro Phonetic
-  scheme as before.
-
-### Renamed
-
-- Package, namespace, repository directory, and source/test
-  file names renamed (back) to **Okhor** — Okhor (অক্ষর,
-  "letter") is the final project name — including the
-  `okhor` package name in `package.blood`, namespace
-  `okhor` in `src/okhor.blood`, and example module paths
-  `okhor.examples.demo` / `okhor.examples.probe`.
-  Typing follows the documented Avro Phonetic scheme; no
-  behaviour, transliteration logic, layouts, dictionary,
-  or tests changed apart from names/paths.
-
 ## [0.1.0] — 2026-12-30
 
-Initial local (unpublished) release. Pure Blood, no
+First published release — on GitHub
+(`Zul-Qarnain/blood-okhor`, tag `v0.1.0`) and in the
+blood.supply registry (`zul-qarnain/okhor`). Pure Blood, no
 capabilities (`caps: []`), toolchain 0.0.26.
 
 ### Added
@@ -46,10 +18,21 @@ capabilities (`caps: []`), toolchain 0.0.26.
   sensitivity, conjuncts/reph/phala, signs (ং ঃ ঁ ৎ), danda,
   taka sign, Bangla digits, backtick escape. Documented
   extensions: sentence-initial capitals, `aa`, word-final `o`.
-- Built-in autocorrect dictionary (141 entries, including
+- Built-in autocorrect dictionary (142 entries, including
   facebook -> ফেসবুক, download -> ডাউনলোড,
-  computer -> কম্পিউটার) and user rules via
-  `autocorrect_new`/`autocorrect_add`/`transliterate_with`.
+  computer -> কম্পিউটার, and `okhor` -> অক্ষর) and user
+  rules via `autocorrect_new`/`autocorrect_add`/
+  `transliterate_with`.
+- Okhor (অক্ষর, "letter") is the chosen final project name
+  (package, namespace `okhor`, and example module paths
+  `okhor.examples.demo` / `okhor.examples.probe`). The
+  strict Avro Phonetic spelling is `okkhor`, which the
+  scheme alone already gives (`transliterate("okkhor")`
+  is অক্ষর); like Avro's dictionary, Okhor's autocorrect
+  also accepts the common spelling `okhor`
+  (`transliterate("okhor")` is অক্ষর), while the raw scheme
+  stays `transliterate_raw("okhor")` = অখর (scheme only,
+  no dictionary).
 - Fixed layouts Probhat, National (Jatiya), Munir Optima,
   Avro Easy, Bornona: all 47 main keys × normal/shift/
   AltGr/shift+AltGr (`layout_names`, `layout_key`,
@@ -64,14 +47,27 @@ capabilities (`caps: []`), toolchain 0.0.26.
 - Digit helpers (`to_bangla_digits`, `to_ascii_digits`),
   `contains_bangla`, `phonetic_scheme`, `version`.
 - Runnable examples (`examples/demo.blood`,
-  `examples/probe.blood`), exact-Unicode tests (18 tests),
+  `examples/probe.blood`), exact-Unicode tests (19 tests),
   `docs/ANALYSIS.md`, `docs/ROADMAP.md`, README, LICENSE
-  (MIT), NOTICE.
+  (MIT), NOTICE, `SKILL.md`.
+- CI (`.github/workflows/ci.yml`): SHA-pinned
+  `actions/checkout` and `acifani/setup-blood`
+  (Blood 0.0.26), running `blood pkg fetch`, `blood check`,
+  `blood lint`, `blood test`, and
+  `blood run okhor.examples.demo`; committed
+  `package.lock` (empty dependency list).
+- Star-gate workflow (`.github/workflows/star-gate.yml`
+  with `.github/scripts/star-gate.js`): every PR author is
+  politely asked to star the repository before merging;
+  the repository owner, collaborators and bots are exempt,
+  and the author's public starred list is checked as a
+  fallback.
 
 ### Known limitations
 
-- No OS IME shell (IBus/TSF), GUI, layout editor, or Avro
-  layout-file import yet — see `docs/ROADMAP.md`.
+- Library/engine only: no OS IME app shell (IBus/TSF), GUI,
+  layout editor, or Avro layout-file import yet — see
+  `docs/ROADMAP.md`.
 - No Unicode <-> Bijoy converter yet.
-- Dictionary is intentionally small (see NOTICE).
-- Not published to any registry; local only.
+- Dictionary is intentionally small (184 words, 142
+  autocorrect entries; see NOTICE).

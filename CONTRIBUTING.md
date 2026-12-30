@@ -1,8 +1,31 @@
 # Contributing to Okhor
 
-Okhor is a local, pre-release Blood package. Contributions
-are welcome under the rules below — they exist mainly to
-keep the package clean-room and honestly tested.
+Okhor is a published Blood package (0.1.0 on GitHub and in
+the blood.supply registry). Contributions are welcome under
+the rules below — they exist mainly to keep the package
+clean-room and honestly tested.
+
+## ⭐ Star first, thank you
+
+If this project helps you, a star ⭐ means a lot and helps
+others find it — please star before merging, thank you!
+https://github.com/Zul-Qarnain/blood-okhor
+
+A `star-gate` check runs on every pull request:
+
+- If you have starred the repo, the check passes.
+- If you have not, the check fails and a single polite bot
+  comment on your PR explains what to do. Star the repo,
+  then the gate turns green on its own within 15 minutes
+  (it refreshes automatically), or immediately if you push
+  a new commit or reopen the PR. Please star **publicly**:
+  a private star is not visible to the check.
+- The repository owner, collaborators and bots (for
+  example Dependabot) are exempt.
+
+GitHub cannot stop anyone from *opening* a PR, so the gate
+works by blocking merge: `star-gate` is a required status
+check on `main`.
 
 ## Ground rules
 
@@ -28,8 +51,8 @@ keep the package clean-room and honestly tested.
    adds a downstream shell package.
 4. **Honest status.** Update `docs/ANALYSIS.md`'s feature
    matrix and `CHANGELOG.md` with every behavior change.
-   Never claim an OS IME, GUI, registry, or CI feature that
-   does not exist.
+   Never claim an OS IME, GUI, layout editor, or Avro
+   layout-file import feature that does not exist.
 
 ## Workflow
 
@@ -64,8 +87,7 @@ Mohammad Shihab Hossain <68942280+Zul-Qarnain@users.noreply.github.com>
 
 as both author and committer (`git config user.name` /
 `user.email` set locally in this repo). Never use a personal
-Gmail address. No remote is configured; do not add one or
-push without Shihab's explicit approval.
+Gmail address.
 
 ## Reporting bugs
 

@@ -1,5 +1,9 @@
 # Okhor (অক্ষর)
 
+[![CI](https://github.com/Zul-Qarnain/blood-okhor/actions/workflows/ci.yml/badge.svg)](https://github.com/Zul-Qarnain/blood-okhor/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Blood 0.0.26](https://img.shields.io/badge/Blood-0.0.26-red.svg)](https://github.com/anomalyco/blood)
+
 An Avro Keyboard + OpenBangla Keyboard equivalent in [Blood](https://github.com/anomalyco/blood):
 Avro Phonetic transliteration, five fixed Bangla keyboard
 layouts, typing automation, suggestions/autocorrect, and
@@ -8,8 +12,9 @@ Blood library (`caps: []`).
 
 **Name.** Okhor is the chosen project name for অক্ষর
 ("letter"). The strict Avro Phonetic spelling is
-"okkhor", and like Avro, Okhor's dictionary also accepts
-"okhor" and gives অক্ষর. Typing follows the documented
+"okkhor", and like Avro, Okhor's autocorrect dictionary
+also accepts "okhor" and gives অক্ষর
+(`transliterate("okhor")` is অক্ষর). Typing follows the documented
 Avro Phonetic scheme (see the scheme highlights under
 *API* below, and `phonetic_scheme()`).
 
@@ -20,12 +25,34 @@ source code or dictionary/data files were copied from
 Avro Keyboard (MPL-2.0) or OpenBangla Keyboard (GPL-3.0);
 see `NOTICE` and `docs/ANALYSIS.md`.
 
-**Status: local, pre-release (0.1.0).** This package is not
-yet published to any registry and is not yet usable as an
-OS keyboard (IBus/TSF shell is on the roadmap). There is no
-CI and no registry listing to point at — honestly, just the
-code and its tests. Publishing is a separate step awaiting
-approval (see `docs/ROADMAP.md`).
+**Status: published 0.1.0.** Okhor is available on
+[GitHub](https://github.com/Zul-Qarnain/blood-okhor) and in
+the [blood.supply](https://blood.supply/registry/#/zul-qarnain/okhor)
+registry (see *Install* below).
+
+**Honest limits (0.1.0):** Okhor is a library/engine only —
+pure Blood conversion logic with no OS IME app shell yet
+(no IBus/TSF shell, GUI, or layout editor; see
+`docs/ROADMAP.md`), and the embedded dictionary is small
+(184 words; 142 autocorrect entries). Unicode <-> Bijoy
+conversion is not included yet either.
+
+## Install
+
+From GitHub:
+
+```sh
+blood pkg add github:Zul-Qarnain/blood-okhor@v0.1.0 --name okhor
+```
+
+Or from the [blood.supply registry](https://blood.supply/registry/#/zul-qarnain/okhor):
+
+```sh
+blood pkg add zul-qarnain/okhor
+```
+
+No caps or grants lines are needed: this package declares
+`caps: []` and asks for nothing.
 
 ## Quick start
 
@@ -144,6 +171,7 @@ copied one (roadmap).
 
 ```
 blood load .
+blood pkg fetch
 blood check
 blood lint     # 0 findings
 blood test     # 19 tests, exact Unicode expectations
