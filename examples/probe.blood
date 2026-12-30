@@ -1,18 +1,34 @@
 namespace okhor.examples.probe
 
+// Edge-case probe, companion to okhor.examples.demo. Run:
+//
+//   blood run okhor.examples.probe
+//
+// Like the demo, it is consumer-safe: no std.dbg (banned in
+// external dependencies, dbg_in_external). `main()` builds
+// the full edge-case table as a string and asserts key lines,
+// exiting 0 silently.
+
 pub fn main() {
+    let out = ""
     let inputs = ["ami", "bangla", "kemon acho", "dhonnobad", "bhalobasha", "krishno", "osthir", "okkhor", "kormo", "dhormo", "ortho", "orrko", "bybohar", "bishwo", "lokkhmi", "biggo", "onggo", "songgo", "facebook", "download", "computer", "Ami Bangla", "ami 2026 sale", "ek`i", "eki", "ag`lano", "du:kho", "ca^d", "chand", "t``", "ami.", "ami`r", "kOI", "bOU", "kee", "oojan", "grriho", "hrri", "strI", "kkhoma", "onko", "onchol", "samia", "yahoo", "maya", "doy", "boi", "bou", "kono", "bhalo", "cha", "jodi", "zodi", "Taka", "taka", "Daka", "Nodi", "Shokal", "shokal", "sokal", "Rong", "rong", "aZDmin", "sofT`OyZar", "software", "10:30", "dam $500", "k,,k", "a`", "i`", "o`", "ami, tumi o she", "shubho shokal", "bangladesh", "dhaka", "chatra", "chhatro", "shikkhok", "proshno", "golpo", "sustho", "jonmo", "anondo", "swadhinota", "bismillah"]
     for i in 0..inputs.len() {
         let w = inputs[i]
-        let _ = dbg("$w => ${okhor.transliterate(w)} | raw ${okhor.transliterate_raw(w)}")
+        out.push("$w => ${okhor.transliterate(w)} | raw ${okhor.transliterate_raw(w)}\n")
     }
     let rev = ["আমি", "বাংলা", "কেমন আছো", "অক্ষর", "ভালোবাসা", "ধন্যবাদ", "কৃষ্ণ", "ব্যবহার", "বিশ্ব", "কর্ম", "লক্ষ্মী", "বিজ্ঞান", "ঢাকা", "২০২৬", "চাঁদ", "দুঃখ"]
     for i in 0..rev.len() {
         let w = rev[i]
-        let _ = dbg("$w => ${okhor.bangla_to_phonetic(w)}")
+        out.push("$w => ${okhor.bangla_to_phonetic(w)}\n")
     }
-    let _ = dbg("suggest bhalo: ${okhor.suggest("bhalo")}")
-    let _ = dbg("suggest dhonno: ${okhor.suggest("dhonno")}")
-    let _ = dbg("spell বাংল: ${okhor.spell_suggestions("বাংল")}")
-    let _ = dbg("join: ${okhor.join_kars("িক")} ${okhor.join_kars("কো")} ${okhor.form_vowels("অা")} ${okhor.fix_chandrabindu("কঁা")} ${okhor.fix_reph("কর্")} ${okhor.fix_reph("কর্ম")}")
+    out.push("suggest bhalo: ${okhor.suggest("bhalo")}\n")
+    out.push("suggest dhonno: ${okhor.suggest("dhonno")}\n")
+    out.push("spell বাংল: ${okhor.spell_suggestions("বাংল")}\n")
+    out.push("join: ${okhor.join_kars("িক")} ${okhor.join_kars("কো")} ${okhor.form_vowels("অা")} ${okhor.fix_chandrabindu("কঁা")} ${okhor.fix_reph("কর্")} ${okhor.fix_reph("কর্ম")}\n")
+    assert out.contains("ami => আমি")
+    assert out.contains("dhonnobad => ধন্যবাদ")
+    assert out.contains("facebook => ফেসবুক")
+    assert out.contains("আমি => ami")
+    assert out.contains("suggest bhalo:")
+    assert out.contains("join:")
 }

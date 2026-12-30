@@ -6,8 +6,8 @@ description: Use Okhor, the pure-Blood Bangla input-method logic library (Avro P
 # Okhor
 
 Pure Blood 0.0.26 library, namespace `okhor`, `caps: []` (no
-IO/Env/Stdio). Published 0.1.0: `blood pkg add
-github:Zul-Qarnain/blood-okhor@v0.1.0 --name okhor` or
+IO/Env/Stdio). Published 0.1.1: `blood pkg add
+github:Zul-Qarnain/blood-okhor@v0.1.1 --name okhor` or
 `blood pkg add zul-qarnain/okhor`. MIT, clean-room
 (see `NOTICE`) — never copy code/data from Avro Keyboard or
 OpenBangla Keyboard into this package.
@@ -57,8 +57,8 @@ the stdlib share): `~/.blood/toolchains/v0.0.26/blood`.
 
 ```
 blood load . && blood check && blood lint && blood test
-blood run okhor.examples.demo     # showcase of every public API
-blood run okhor.examples.probe    # edge-case table
+blood run okhor.examples.demo     # asserting showcase main (silent, exit 0)
+blood run okhor.examples.probe    # edge-case table (silent, exit 0)
 ```
 
 Gates: check ok, lint 0 findings, all tests pass. Any new

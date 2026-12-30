@@ -4,6 +4,24 @@ All notable changes to Okhor are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/), semantic
 versioning.
 
+## [0.1.1] — 2026-12-30
+
+Consumer fix release. Tag `v0.1.1`.
+
+### Fixed
+
+- Examples no longer call `std.dbg`: `examples/demo.blood`
+  and `examples/probe.blood` built their output with `dbg`,
+  which fails `blood check` in every consumer
+  (`dbg_in_external: external dependencies may not call
+  std.dbg`) even though `blood pkg add` succeeded — so
+  0.1.0 broke every external consumer at check time. The
+  demo and probe now build their tables as strings inside
+  `main()` and assert key lines, exiting 0 silently
+  (this cap-free package cannot print, and `main` may only
+  return `()` or `u8`).
+  No API or behaviour changes to the `okhor` namespace.
+
 ## [0.1.0] — 2026-12-30
 
 First published release — on GitHub

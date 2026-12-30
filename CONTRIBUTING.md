@@ -1,6 +1,6 @@
 # Contributing to Okhor
 
-Okhor is a published Blood package (0.1.0 on GitHub and in
+Okhor is a published Blood package (0.1.1 on GitHub and in
 the blood.supply registry). Contributions are welcome under
 the rules below — they exist mainly to keep the package
 clean-room and honestly tested.

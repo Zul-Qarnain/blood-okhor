@@ -1,11 +1,11 @@
 # Okhor roadmap
 
-Okhor 0.1.0 is a pure-Blood Bangla input-method logic library:
+Okhor 0.1.1 is a pure-Blood Bangla input-method logic library:
 Avro Phonetic engine, five fixed layouts, typing automation,
 suggestions/autocorrect/dictionary helpers, and reverse
-phonetic. Everything below is **not** in 0.1.0. Each item is
+phonetic. Everything below is **not** in 0.1.1. Each item is
 written as a ready-to-file contributor issue with acceptance
-criteria. Nothing has been filed yet. Okhor 0.1.0 is
+criteria. Nothing has been filed yet. Okhor 0.1.1 is
 published (GitHub `Zul-Qarnain/blood-okhor` and the
 blood.supply registry `zul-qarnain/okhor`); the publish
 issue at the end is done, the rest below remains roadmap.
@@ -28,7 +28,8 @@ issue at the end is done, the rest below remains roadmap.
 - Small downstream binary package declaring `.Stdio` and
   `.Env` caps: reads words from argv/stdin, prints
   `transliterate` output to stdout (the in-repo demo is
-  cap-free and uses `dbg` to stderr).
+  cap-free; its demo builds a showcase string and asserts it
+  in `main()` — no `dbg`, so consumers can depend on it).
 - Acceptance: `echo ami | <cli>` prints আমি to stdout;
   exit code 0; `--help` documents modes (phonetic, layout).
 

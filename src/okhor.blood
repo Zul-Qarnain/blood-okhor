@@ -64,7 +64,7 @@ pub fn autocorrect_add(mut rules: Autocorrect, from: str, to: str) {
 
 /// The package version, as a string.
 pub fn version() -> str {
-    "0.1.0"
+    "0.1.1"
 }
 
 // ---- shared helpers (same namespace, used by the other files) ----

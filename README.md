@@ -25,12 +25,12 @@ source code or dictionary/data files were copied from
 Avro Keyboard (MPL-2.0) or OpenBangla Keyboard (GPL-3.0);
 see `NOTICE` and `docs/ANALYSIS.md`.
 
-**Status: published 0.1.0.** Okhor is available on
+**Status: published 0.1.1.** Okhor is available on
 [GitHub](https://github.com/Zul-Qarnain/blood-okhor) and in
 the [blood.supply](https://blood.supply/registry/#/zul-qarnain/okhor)
 registry (see *Install* below).
 
-**Honest limits (0.1.0):** Okhor is a library/engine only —
+**Honest limits (0.1.1):** Okhor is a library/engine only —
 pure Blood conversion logic with no OS IME app shell yet
 (no IBus/TSF shell, GUI, or layout editor; see
 `docs/ROADMAP.md`), and the embedded dictionary is small
@@ -42,7 +42,7 @@ conversion is not included yet either.
 From GitHub:
 
 ```sh
-blood pkg add github:Zul-Qarnain/blood-okhor@v0.1.0 --name okhor
+blood pkg add github:Zul-Qarnain/blood-okhor@v0.1.1 --name okhor
 ```
 
 Or from the [blood.supply registry](https://blood.supply/registry/#/zul-qarnain/okhor):
@@ -60,20 +60,20 @@ No caps or grants lines are needed: this package declares
 namespace app
 
 pub fn main() {
-    let _ = dbg(okhor.transliterate("ami bangla bhalobashi"))
-    // আমি বাংলা ভালোবাসি
-    let _ = dbg(okhor.transliterate("kemon acho"))
-    // কেমন আছো
-    let _ = dbg(okhor.bangla_to_phonetic("আমি"))
-    // ami
-    let _ = dbg(okhor.convert_keys("probhat", "vmi"))
-    // আমি
+    assert okhor.transliterate("ami bangla bhalobashi") == "আমি বাংলা ভালোবাসি"
+    assert okhor.transliterate("kemon acho") == "কেমন আছো"
+    assert okhor.bangla_to_phonetic("আমি") == "ami"
+    assert okhor.convert_keys("probhat", "vmi") == "আমি"
 }
 ```
 
 Run the bundled demo from the package root (needs a full
 Blood toolchain install, e.g. `blood toolchain install 0.0.26`;
-use that binary, not a bare copy — see `docs/ANALYSIS.md`):
+use that binary, not a bare copy — see `docs/ANALYSIS.md`).
+The demo/probe are consumer-safe (no `dbg`): each builds its
+showcase as a string internally and `main()` asserts key lines,
+so `blood run` exits 0 silently by design — copy the pattern
+into your own cap-declaring app if you want visible output:
 
 ```
 blood run okhor.examples.demo
@@ -84,7 +84,7 @@ A second, larger probe of edge cases lives in
 
 ## API
 
-Namespace `okhor`, version `0.1.0` (`okhor.version()`).
+Namespace `okhor`, version `0.1.1` (`okhor.version()`).
 
 ### Avro Phonetic — English -> Bangla
 

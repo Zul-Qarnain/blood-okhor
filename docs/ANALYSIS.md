@@ -88,7 +88,7 @@ publish steps in the final report / `docs/ROADMAP.md`.
 
 ## 4. Feature matrix
 
-| Feature | Avro | OpenBangla | Okhor 0.1.0 |
+| Feature | Avro | OpenBangla | Okhor 0.1.1 |
 |---|---|---|---|
 | Avro Phonetic typing | Have | Have | **Have** (scheme + documented extensions) |
 | Independent vowels / kar forms | Have | Have | **Have** |
@@ -125,8 +125,10 @@ publish steps in the final report / `docs/ROADMAP.md`.
   project were run with that binary.
 - Package capability model: `caps: []` means the library
   cannot provide `std.sys.Host`/`std.sys.Env`/`std.sys.Stdio`
-  for a stdout CLI. The example demo therefore prints via
-  `dbg(...)` (stderr) instead of stdout. A downstream CLI
+  for a stdout CLI. The example demo therefore builds its
+  showcase as a string inside `main()` and asserts it
+  (since 0.1.1; `dbg` is banned in external deps via
+  `dbg_in_external`) instead of printing. A downstream CLI
   package that declares `.Stdio`/`.Env` caps can wrap the
   same API (see ROADMAP issue "CLI shell with caps").
 - No IBus/TSF/OS-input FFI exists in the declared
