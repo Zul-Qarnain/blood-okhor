@@ -178,19 +178,22 @@ test "autocorrect dictionary" {
     assert okhor.transliterate_raw("facebook") == "ফাচেবুক"
 }
 
-test "correct spelling okkhor" {
+test "project name okhor" {
     // Okhor is the chosen project name for অক্ষর ("letter").
-    // The dictionary's actual correct Avro Phonetic spelling
-    // is "okkhor" (অক্ষর is in the word list); the scheme
-    // alone gives it, with no autocorrect entry for "okhor".
+    // The strict Avro Phonetic spelling is "okkhor" (অক্ষর is
+    // in the word list), which the scheme alone gives; like
+    // Avro's dictionary, Okhor's autocorrect also accepts
+    // "okhor" and gives অক্ষর.
+    assert okhor.transliterate("okhor") == "অক্ষর"
     assert okhor.transliterate("okkhor") == "অক্ষর"
-    assert okhor.transliterate_raw("okkhor") == "অক্ষর"
-    // Raw scheme, letter by letter: "okhor" is অখর, and
-    // transliterate follows the scheme too (no entry).
+    // The raw scheme is unchanged: no dictionary applied.
     assert okhor.transliterate_raw("okhor") == "অখর"
-    assert okhor.transliterate("okhor") == "অখর"
-    assert okhor.autocorrect_word("okhor").is_none()
-    assert okhor.autocorrect_entries().len() == 141
+    assert okhor.transliterate_raw("okkhor") == "অক্ষর"
+    assert okhor.autocorrect_word("okhor").is_some()
+    assert (okhor.autocorrect_word("okhor") ?? "") == "অক্ষর"
+    assert okhor.autocorrect_entries().len() == 142
+    assert okhor.suggest("okhor")[0] == "অক্ষর"
+    assert okhor.suggest("okhor").contains("অক্ষর")
     assert okhor.suggest("okkhor")[0] == "অক্ষর"
     assert okhor.is_in_dictionary("অক্ষর")
     assert okhor.bangla_to_phonetic("অক্ষর") == "okkhor"
@@ -198,10 +201,12 @@ test "correct spelling okkhor" {
 
 test "user autocorrect rules" {
     let rules = okhor.autocorrect_new()
-    // User rule wins over the scheme form for "okkhor".
-    okhor.autocorrect_add(mut rules, "okkhor", "অক্ষর!")
+    // User rule wins over the built-in okhor entry (now that
+    // "okhor" -> অক্ষর is built in, a plain অক্ষর value would
+    // not prove the user rule applied).
+    okhor.autocorrect_add(mut rules, "okhor", "অক্ষর!")
     okhor.autocorrect_add(mut rules, "ami", "আমি!")
-    assert okhor.transliterate_with("ami okkhor", rules) == "আমি! অক্ষর!"
+    assert okhor.transliterate_with("ami okhor", rules) == "আমি! অক্ষর!"
     // Replacing an entry does not duplicate it.
     okhor.autocorrect_add(mut rules, "ami", "আমি")
     assert okhor.transliterate_with("ami", rules) == "আমি"

@@ -18,7 +18,7 @@ pub fn main() {
         out.push("Okhor ${okhor.version()} demo\n")
         out.push("\nAvro Phonetic (transliterate / raw):\n")
         let inputs = ["ami", "bangla", "kemon acho", "dhonnobad",
-            "bhalobasha", "krishno", "okkhor", "kormo", "bybohar",
+            "bhalobasha", "krishno", "okkhor", "okhor", "kormo", "bybohar",
             "bishwo", "facebook", "download", "computer", "ek`i",
             "du:kho", "ca^d", "2026", "Ami Bangla"]
         for i in 0..inputs.len() {
@@ -27,8 +27,8 @@ pub fn main() {
         }
         out.push("\nUser autocorrect rules:\n")
         let rules = okhor.autocorrect_new()
-        okhor.autocorrect_add(mut rules, "okkhor", "অক্ষর!")
-        out.push("transliterate_with okkhor: ${okhor.transliterate_with("okkhor", rules)}\n")
+        okhor.autocorrect_add(mut rules, "okhor", "অক্ষর!")
+        out.push("transliterate_with okhor: ${okhor.transliterate_with("okhor", rules)}\n")
         out.push("autocorrect_word facebook: ${okhor.autocorrect_word("facebook") ?? "(none)"}\n")
         out.push("autocorrect entries: ${okhor.autocorrect_entries().len()}\n")
         out.push("\nSuggestions and dictionary:\n")
