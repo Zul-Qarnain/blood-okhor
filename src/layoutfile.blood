@@ -1,0 +1,374 @@
+namespace okhor
+
+// Avro layout file (v5) import and editable custom layouts
+// (v0.3.0).
+//
+// Avro Keyboard stores keyboard layouts as XML-ish text
+// files (.avrolayout, version 5): a LayoutName, an
+// AvroKeyboardVersion marker, and one element per key and
+// layer named Key_<KEY>_<LAYER> whose text is the character
+// that key produces. This file is an original parser for
+// that *format* (element names are the factual format
+// spec, shared with the reference projects' loaders); no
+// layout file, key legend, or image data from any reference
+// project is embedded here. Parsing is pure text handling:
+// a shell reads the file and passes its contents in.
+//
+// Key naming in the format: single letters/digits name
+// themselves; COMMA, PERIOD, MINUS and PLUS name the , . -
+// and = keys; OEM1..OEM7 name the US-layout ; / ` [ \ ] '
+// keys in Windows virtual-key order (OEM1=';' ... OEM7='\''
+// — the same factual identification the reference layout
+// converters use). Layers: Normal, Shift, AltGr,
+// ShiftAltGr. Numpad elements (Num0..., NumAdd...) have no
+// counterpart in Okhor's 47-key model and are ignored.
+//
+// A parsed layout is a CustomLayout: 188 cells (47 keys ×
+// 4 layers) in Okhor's own key order, editable via
+// custom_layout_set, consumable via convert_keys_custom*
+// and session_new_custom.
+
+/// An editable keyboard layout: a name plus 47 keys × 4
+/// layers of produced strings ("" = unmapped), in the same
+/// key order as the built-in layout tables.
+pub struct CustomLayout {
+    name: str
+    cells: Vec<str>
+}
+
+fn custom_cells_new() -> Vec<str> {
+    let cells = Vec.new<str>()
+    for i in 0..188 {
+        let _ = i
+        cells.push("")
+    }
+    cells
+}
+
+/// A blank custom layout with the given name (all keys
+/// unmapped). Fill it with `custom_layout_set`, or parse a
+/// layout file with `layoutfile_parse`.
+pub fn custom_layout_new(name: str) -> CustomLayout {
+    CustomLayout { name: name.clone(), cells: custom_cells_new() }
+}
+
+/// The layout's name (from its file, or as given to
+/// `custom_layout_new`).
+pub fn custom_layout_name(cs: CustomLayout) -> str {
+    cs.name.clone()
+}
+
+fn custom_cell_at(cs: CustomLayout, keyidx: u64, layer: u64) -> str {
+    if keyidx >= 47 || layer > 3 { return "" }
+    if cs.cells.len() != 188 { return "" }
+    cs.cells[layer * 47 + keyidx].clone()
+}
+
+/// Set one cell: `key` is a single base key legend (a
+/// letter of either case, a digit, or an unshifted
+/// punctuation key such as "[" or ";"); `layer` is
+/// 0 = normal, 1 = shift, 2 = AltGr, 3 = shift+AltGr.
+/// Returns false for an unknown key or layer.
+pub fn custom_layout_set(mut cs: CustomLayout, key: str, layer: u64, value: str) -> bool {
+    if key.len() == 0 || layer > 3 { return false }
+    let idx = base_index(key.byte(0))
+    if idx == 99 { return false }
+    if cs.cells.len() != 188 { return false }
+    cs.cells[layer * 47 + idx] = value.clone()
+    true
+}
+
+/// The character one key produces in a custom layout
+/// ("" for an unknown key/layer or an unmapped cell).
+/// `custom_layout_key(cs, "a", 0)` mirrors `layout_key`
+/// for the built-in layouts.
+pub fn custom_layout_key(cs: CustomLayout, key: str, layer: u64) -> str {
+    if key.len() == 0 || layer > 3 { return "" }
+    let idx = base_index(key.byte(0))
+    if idx == 99 { return "" }
+    custom_cell_at(cs, idx, layer)
+}
+
+// ---- v5 format mapping ----
+
+fn layout_key_name_index(name: str) -> u64 {
+    if name.len() == 1 {
+        let b = name.byte(0)
+        if (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) {
+            return base_index(b)
+        }
+        return 99
+    }
+    if name == "COMMA" { return base_index(44) }
+    if name == "PERIOD" { return base_index(46) }
+    if name == "MINUS" { return base_index(45) }
+    if name == "PLUS" { return base_index(61) }
+    if name == "OEM1" { return base_index(59) }
+    if name == "OEM2" { return base_index(47) }
+    if name == "OEM3" { return base_index(96) }
+    if name == "OEM4" { return base_index(91) }
+    if name == "OEM5" { return base_index(92) }
+    if name == "OEM6" { return base_index(93) }
+    if name == "OEM7" { return base_index(39) }
+    99
+}
+
+fn layout_layer_index(name: str) -> u64 {
+    if name == "Normal" { return 0 }
+    if name == "Shift" { return 1 }
+    if name == "AltGr" { return 2 }
+    if name == "ShiftAltGr" { return 3 }
+    99
+}
+
+// Index of `needle` in `hay` at or after byte `from`, if any.
+fn find_substr(hay: str, needle: str, from: u64) -> Option<u64> {
+    if needle.len() == 0 || needle.len() > hay.len() { return .None }
+    let last = hay.len() - needle.len()
+    let i: u64 = from
+    while i <= last {
+        // Byte comparison: slicing at i could split a
+        // multi-byte character inside a Bangla value.
+        let hit = for k in 0..needle.len() {
+            if hay.byte(i + k) != needle.byte(k) { break false }
+        } else { true }
+        if hit { return .Some(i) }
+        i = i + 1
+    }
+    .None
+}
+
+fn unescape_xml(s: str) -> str {
+    if !s.contains("&") { return s.clone() }
+    let out = ""
+    let i: u64 = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == 38 {
+            // '&': try the five named entities, then numeric.
+            let done = false
+            if s[i..s.len()].starts_with("&amp;") {
+                out.push("&")
+                i = i + 5
+                done = true
+            } else if s[i..s.len()].starts_with("&lt;") {
+                out.push("<")
+                i = i + 4
+                done = true
+            } else if s[i..s.len()].starts_with("&gt;") {
+                out.push(">")
+                i = i + 4
+                done = true
+            } else if s[i..s.len()].starts_with("&quot;") {
+                out.push("\"")
+                i = i + 6
+                done = true
+            } else if s[i..s.len()].starts_with("&apos;") {
+                out.push("'")
+                i = i + 6
+                done = true
+            } else if i + 1 < s.len() && s.byte(i + 1) == 35 {
+                // Numeric character reference &#..; / &#x..;
+                let j = i + 2
+                let hex = j < s.len() && (s.byte(j) == 120 || s.byte(j) == 88)
+                if hex { j = j + 1 }
+                let digits_start = j
+                let cp: u64 = 0
+                let ok = true
+                while j < s.len() && s.byte(j) != 59 {
+                    let d = s.byte(j)
+                    let v: u64 = 0
+                    let good = true
+                    if d >= 48 && d <= 57 {
+                        v = (d - 48).to_u64()
+                    } else if hex && d >= 65 && d <= 70 {
+                        v = (d - 55).to_u64()
+                    } else if hex && d >= 97 && d <= 102 {
+                        v = (d - 87).to_u64()
+                    } else {
+                        good = false
+                    }
+                    if !good {
+                        ok = false
+                        break
+                    }
+                    if hex {
+                        cp = cp * 16 + v
+                    } else {
+                        cp = cp * 10 + v
+                    }
+                    j = j + 1
+                }
+                if ok && j < s.len() && j > digits_start && cp > 0
+                    && cp <= 1114111 && !(cp >= 55296 && cp <= 57343) {
+                    out.push(cp_str(cp))
+                    i = j + 1
+                    done = true
+                }
+            }
+            if !done {
+                out.push("&")
+                i = i + 1
+            }
+            continue
+        }
+        // Copy one whole UTF-8 character.
+        let n: u64 = if b >= 240 { 4 } else if b >= 224 { 3 } else if b >= 192 { 2 } else { 1 }
+        let end = if i + n <= s.len() { i + n } else { s.len() }
+        out.push(s[i..end])
+        i = end
+    }
+    out
+}
+
+fn clean_element_text(raw: str) -> str {
+    let t = trim_ws(raw)
+    if t.starts_with("<![CDATA[") && t.ends_with("]]>") && t.len() >= 12 {
+        return trim_ws(t[9..t.len() - 3])
+    }
+    unescape_xml(t)
+}
+
+// Text content of the first <tag>...</tag> element, cleaned,
+// if present and closed.
+fn element_text(text: str, tag: str) -> Option<str> {
+    let open = "<"
+    open.push(tag)
+    open.push(">")
+    let at = find_substr(text, open, 0)
+    if at.is_none() { return .None }
+    let start = (at ?? 0) + open.len()
+    let close = "</"
+    close.push(tag)
+    close.push(">")
+    let end = find_substr(text, close, start)
+    if end.is_none() { return .None }
+    .Some(clean_element_text(text[start..(end ?? 0)].clone()))
+}
+
+/// Parse an Avro layout file (v5 format) from its text.
+/// Returns the layout with its LayoutName ("" when the file
+/// has none), or None when the text carries a non-5
+/// AvroKeyboardVersion, or contains no usable Key_ elements
+/// at all. Malformed markup never traps: unclosed or
+/// unrecognised elements are skipped. Values may be plain
+/// text, CDATA-wrapped, or XML-escaped; surrounding
+/// whitespace is trimmed.
+pub fn layoutfile_parse(text: str) -> Option<CustomLayout> {
+    let version = element_text(text, "AvroKeyboardVersion")
+    if version.is_some() && (version ?? "") != "5" { return .None }
+    let cs = custom_layout_new("")
+    let lname = element_text(text, "LayoutName")
+    if lname.is_some() {
+        cs.name = lname ?? ""
+    }
+    let found: u64 = 0
+    let i: u64 = 0
+    while i < text.len() {
+        if text.byte(i) == 60 && i + 4 < text.len()
+            && text.byte(i + 1) == 75 && text.byte(i + 2) == 101
+            && text.byte(i + 3) == 121 {
+            // Read the tag name (letters, digits, underscore).
+            let j: u64 = i + 1
+            while j < text.len() {
+                let c = text.byte(j)
+                if (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+                    || (c >= 48 && c <= 57) || c == 95 {
+                    j = j + 1
+                } else {
+                    break
+                }
+            }
+            if j < text.len() && text.byte(j) == 62 && j > i + 5 {
+                let tag = text[i + 1..j].clone()
+                let close = "</"
+                close.push(tag)
+                close.push(">")
+                let end = find_substr(text, close, j + 1)
+                if end.is_some() {
+                    // tag is Key_<KEY>_<LAYER>
+                    let rest = tag[4..tag.len()].clone()
+                    let us: u64 = 0
+                    let has_us = false
+                    for k in 0..rest.len() {
+                        if rest.byte(k) == 95 && !has_us {
+                            us = k
+                            has_us = true
+                        }
+                    }
+                    if has_us {
+                        let keyidx = layout_key_name_index(rest[0..us])
+                        let layer = layout_layer_index(rest[us + 1..rest.len()])
+                        if keyidx != 99 && layer != 99 {
+                            let value = clean_element_text(
+                                text[j + 1..(end ?? 0)].clone(),
+                            )
+                            cs.cells[layer * 47 + keyidx] = value
+                            found = found + 1
+                        }
+                        // A Key_<KEY>_<LAYER> element: skip
+                        // past its close tag. Other Key…
+                        // elements (the KeyData wrapper) must
+                        // NOT skip: their children still scan.
+                        i = (end ?? 0) + close.len()
+                        continue
+                    }
+                }
+            }
+        }
+        i = i + 1
+    }
+    if found == 0 { return .None }
+    .Some(cs)
+}
+
+// ---- conversion with a cell table ----
+
+fn convert_with_cells(cells: Vec<str>, keys: str, altgr: bool) -> str {
+    let out = ""
+    let i: u64 = 0
+    loop {
+        if i >= keys.len() { break }
+        let b = keys.byte(i)
+        let ks = keystroke(b)
+        if ks.0 == 99 || cells.len() != 188 {
+            let n: u64 = if b >= 240 { 4 } else if b >= 224 { 3 } else if b >= 192 { 2 } else { 1 }
+            let end = if i + n <= keys.len() { i + n } else { keys.len() }
+            out.push(keys[i..end])
+            i = end
+            continue
+        }
+        let layer: u64 = if altgr {
+            if ks.1 { 3 } else { 2 }
+        } else if ks.1 { 1 } else { 0 }
+        let val0 = cells[layer * 47 + ks.0].clone()
+        let val = if val0 == "" && altgr {
+            cells[(if ks.1 { 1 } else { 0 }) * 47 + ks.0].clone()
+        } else { val0 }
+        if val == "" {
+            out.push(keys[i..i + 1])
+        } else {
+            out.push(val)
+        }
+        i = i + 1
+    }
+    out
+}
+
+/// Simulate typing `keys` in a custom layout (see
+/// `convert_keys` for the keystroke conventions).
+pub fn convert_keys_custom(cs: CustomLayout, keys: str) -> str {
+    convert_with_cells(cs.cells, keys, false)
+}
+
+/// Like `convert_keys_custom`, using each key's AltGr layer
+/// when mapped (falling back to normal/shift otherwise).
+pub fn convert_keys_custom_altgr(cs: CustomLayout, keys: str) -> str {
+    convert_with_cells(cs.cells, keys, true)
+}
+
+/// `convert_keys_custom` followed by the typing automations
+/// (`normalize_typing`), like `convert_keys_normalized`.
+pub fn convert_keys_custom_normalized(cs: CustomLayout, keys: str) -> str {
+    normalize_typing(convert_keys_custom(cs, keys))
+}

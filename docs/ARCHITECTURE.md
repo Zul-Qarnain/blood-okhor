@@ -1,10 +1,11 @@
-# Okhor architecture (0.2.0)
+# Okhor architecture (0.3.0)
 
 Okhor is a pure-Blood, capability-free (`caps: []`) Bangla
 input-method *engine*: Avro Phonetic transliteration, five
-fixed keyboard layouts, typing automation, suggestions /
-autocorrect / spell-check, reverse phonetic, and (new in
-0.2.0) an incremental IME session API. It contains no OS
+fixed keyboard layouts plus importable custom layouts,
+typing automation, suggestions / autocorrect / spell-check,
+reverse phonetic, an incremental IME session API, and
+(new in 0.3.0) a learned user dictionary. It contains no OS
 IME shell, GUI, or layout editor — a downstream shell
 (IBus/TSF/CLI/app) declares its own caps and calls this
 library (see `docs/ROADMAP.md`).
@@ -33,6 +34,11 @@ library (see `docs/ROADMAP.md`).
                          normalize_typing, one string build)
   src/reverse.blood      Bangla -> Latin phonetic (also feeds the
                          dictionary's reverse-spelling index)
+  src/userdict.blood     learned pairs + counts, TSV export/import,
+                         candidates_with / transliterate_user /
+                         spell *_with, autocorrect text IO (0.3.0)
+  src/layoutfile.blood   Avro v5 layout-file parser -> CustomLayout
+                         (188 cells), custom converters (0.3.0)
 ```
 
 All five files share namespace `okhor`; there is no global
@@ -227,5 +233,46 @@ future GUI shell (roadmap).
 - `suggest` tail ordering changed (frequency weights);
   documented above. Everything else user-visible is
   locked by the golden corpus.
-- No OS IME shell, GUI, layout editor, Avro v5 import, or
-  Unicode<->Bijoy yet — see `docs/ROADMAP.md`.
+- No OS IME shell, GUI, layout editor UI, or
+  Unicode<->Bijoy yet — see `docs/ROADMAP.md`. (Avro v5
+  layout-file *import* landed in 0.3.0: parser plus editable
+  CustomLayout and session mode.)
+
+### v0.3.0 additions (data structures)
+
+- `UserDict`: Vec of (typed, Bangla, count) capped at 4096
+  pairs. Learned exact picks score 110000+10*min(count,50) in
+  `candidates_with` (above every built-in band); empty dict
+  returns `candidates` unchanged. `dict_best` picks the
+  highest-count outcome. Export/import is plain TSV text.
+- `CustomLayout`: name + Vec<str> of 188 cells (47 keys x 4
+  layers, layer-major) in the built-ins' key order; the v5
+  parser scans `Key_<KEY>_<LAYER>` elements byte-wise
+  (CDATA/entities handled, malformed input -> None).
+- `AUTO_VAL_SORTED` (v0.3.0 generated permutation) lets
+  `is_in_dictionary` recognise autocorrect *values* as roots
+  by binary search; `AUTO_CP_LEN` bounds the compound-stem
+  candidate scan. Suffix generation applies the standard
+  junctions (য় insertion, ৎ->ত, ং->ঙ) via `join_suffix`
+  and recognition tries the inverse stem variants.
+- Session carries per-key AltGr marks (one '0'/'1' per raw
+  codepoint) so fixed/custom composition can honour AltGr
+  key-by-key while phonetic composition ignores them;
+  candidate commit and word-backspace mirror the reference
+  IMEs' session surface (see
+  `docs/REVERSE-ENGINEERING-MAP.md`).
+
+### Measured performance (0.3.0 vs 0.2.0)
+
+Same-session A/B (v0.2.0 code in a git worktree at e032a04
+vs 0.3.0, Blood 0.0.27, median ns/iter): transliterate
+386632 -> 402232 (+4.0%), suggest 1730555 -> 1791201
+(+3.5%), transliterate_raw 808144 -> 801976 (-0.8%),
+spell_suggestions 1286326 -> 1304296 (+1.4%),
+normalize_typing 186473 -> 192783 (+3.4%),
+bangla_to_phonetic 184570 -> 188357 (+2.0%). New benches:
+transliterate_user 390668, candidates_with 1768779,
+layoutfile_parse 9276. VPS run-to-run noise measured at
+±5% (both versions moved that much between runs), so
+read the small deltas as flat. The 124-case golden corpus
+is byte-identical (locked by test).

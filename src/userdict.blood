@@ -1,0 +1,439 @@
+namespace okhor
+
+// Learned user dictionary (v0.3.0).
+//
+// The reference IMEs remember what the user picked: riti
+// persists typed-word -> chosen-candidate JSON in the user
+// dir and re-selects it next time; Avro persists an
+// equivalent candidate dictionary and selects it in its
+// preview window (see docs/REVERSE-ENGINEERING-MAP.md G1).
+// Okhor's UserDict is the pure-Blood form of that idea: an
+// in-memory map from a typed Latin word to Bangla outcomes
+// with counts of how often the user committed each pairing.
+// It is consulted by candidates_with (learned exact picks
+// outrank every built-in band), transliterate_user (a
+// committed word round-trips), and the *_with spell/dict
+// checks. Persistence is the shell's job: userdict_export
+// renders plain TSV lines ("typed<TAB>bangla<TAB>count")
+// and userdict_import parses them back; comments start
+// with '#' and malformed lines are skipped.
+//
+// An empty UserDict changes nothing: candidates_with on an
+// empty dict returns candidates(input) exactly, and
+// transliterate_user with an empty dict equals
+// transliterate. Entry count is capped (4096 pairs) so a
+// stray import cannot grow lookup cost without bound;
+// learning beyond the cap is a documented no-op.
+
+/// A learned user dictionary: (typed Latin, chosen Bangla,
+/// commit count) triples. Create with `userdict_new`, teach
+/// with `userdict_learn`.
+pub struct UserDict {
+    entries: Vec<(str, str, u64)>
+}
+
+/// An empty learned dictionary.
+pub fn userdict_new() -> UserDict {
+    UserDict { entries: Vec.new<(str, str, u64)>() }
+}
+
+fn userdict_cap() -> u64 { 4096 }
+
+// The strongest (highest-count, then earliest) Bangla
+// outcome learned for `typed`, if any.
+fn dict_best(dict: UserDict, typed: str) -> Option<str> {
+    let best: u64 = 0
+    let found: str = ""
+    let has = false
+    for i in 0..dict.entries.len() {
+        if dict.entries[i].0 == typed {
+            if !has || dict.entries[i].2 > best {
+                best = dict.entries[i].2
+                found = dict.entries[i].1.clone()
+                has = true
+            }
+        }
+    }
+    if has { return .Some(found) }
+    .None
+}
+
+/// Teach the dictionary that typing `typed` should produce
+/// `bangla`. Re-learning the same pair increments its count
+/// (frequency evidence); a different Bangla for the same
+/// typed word is kept as a separate, competing entry and
+/// `dict_best` follows the stronger count. Empty strings
+/// are ignored, as are new pairs beyond the 4096 cap.
+pub fn userdict_learn(mut dict: UserDict, typed: str, bangla: str) {
+    if typed == "" || bangla == "" { return }
+    for i in 0..dict.entries.len() {
+        if dict.entries[i].0 == typed && dict.entries[i].1 == bangla {
+            let c = dict.entries[i].2
+            dict.entries[i] = (typed.clone(), bangla.clone(), c + 1)
+            return
+        }
+    }
+    if dict.entries.len() >= userdict_cap() { return }
+    dict.entries.push((typed.clone(), bangla.clone(), 1))
+}
+
+/// How often `typed` -> `bangla` was learned (0 if never).
+pub fn userdict_count(dict: UserDict, typed: str, bangla: str) -> u64 {
+    for i in 0..dict.entries.len() {
+        if dict.entries[i].0 == typed && dict.entries[i].1 == bangla {
+            return dict.entries[i].2
+        }
+    }
+    0
+}
+
+/// Forget every learned outcome for `typed`; returns how
+/// many entries were removed.
+pub fn userdict_forget(mut dict: UserDict, typed: str) -> u64 {
+    let kept = Vec.new<(str, str, u64)>()
+    let removed: u64 = 0
+    for i in 0..dict.entries.len() {
+        if dict.entries[i].0 == typed {
+            removed = removed + 1
+        } else {
+            kept.push(dict.entries[i].clone())
+        }
+    }
+    dict.entries = kept
+    removed
+}
+
+/// Number of learned (typed, Bangla) pairs.
+pub fn userdict_len(dict: UserDict) -> u64 {
+    dict.entries.len()
+}
+
+/// All learned pairs as (typed, Bangla, count), in the
+/// order first learned.
+pub fn userdict_entries(dict: UserDict) -> Vec<(str, str, u64)> {
+    let out = Vec.new<(str, str, u64)>()
+    for i in 0..dict.entries.len() {
+        out.push(dict.entries[i].clone())
+    }
+    out
+}
+
+// ---- plain-text line handling (shared with autocorrect IO) ----
+
+fn split_lines(text: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    for i in 0..text.len() + 1 {
+        if i == text.len() || text.byte(i) == 10 {
+            if i > start {
+                let line = text[start..i].clone()
+                if line.len() > 0 && line.byte(line.len() - 1) == 13 {
+                    line = line[0..line.len() - 1].clone()
+                }
+                out.push(line)
+            }
+            start = i + 1
+        }
+    }
+    out
+}
+
+fn split_fields(line: str, sep: u8) -> Vec<str> {
+    let out = Vec.new<str>()
+    let start: u64 = 0
+    for i in 0..line.len() + 1 {
+        if i == line.len() || line.byte(i) == sep {
+            out.push(line[start..i].clone())
+            start = i + 1
+        }
+    }
+    out
+}
+
+fn trim_ws(s: str) -> str {
+    let a: u64 = 0
+    while a < s.len() && (s.byte(a) == 32 || s.byte(a) == 9 || s.byte(a) == 13) {
+        a = a + 1
+    }
+    let b: u64 = s.len()
+    while b > a && (s.byte(b - 1) == 32 || s.byte(b - 1) == 9 || s.byte(b - 1) == 13) {
+        b = b - 1
+    }
+    s[a..b].clone()
+}
+
+fn parse_u64(s: str) -> (u64, bool) {
+    if s == "" { return (0, false) }
+    let n: u64 = 0
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b < 48 || b > 57 { return (0, false) }
+        n = n * 10 + (b - 48).to_u64()
+    }
+    (n, true)
+}
+
+fn capped_count(c: u64) -> u64 {
+    if c > 50 { return 50 }
+    c
+}
+
+/// Render the learned pairs as TSV text, one
+/// "typed<TAB>bangla<TAB>count" per line (each line ends
+/// with a newline; an empty dictionary renders ""). Feed
+/// the result to `userdict_import` to restore it.
+pub fn userdict_export(dict: UserDict) -> str {
+    let out = ""
+    for i in 0..dict.entries.len() {
+        out.push(dict.entries[i].0.clone())
+        out.push("\t")
+        out.push(dict.entries[i].1.clone())
+        out.push("\t")
+        out.push("${dict.entries[i].2}\n")
+    }
+    out
+}
+
+/// Parse TSV lines of the form produced by
+/// `userdict_export`. Blank lines and lines starting with
+/// '#' are skipped; lines need a typed and a Bangla field
+/// (tab-separated; a missing or invalid count means 1);
+/// entries merge by summing counts for known pairs. The
+/// 4096-pair cap applies.
+pub fn userdict_import(text: str) -> UserDict {
+    let dict = userdict_new()
+    let lines = split_lines(text)
+    for i in 0..lines.len() {
+        let line = lines[i]
+        if line == "" { continue }
+        if line.byte(0) == 35 { continue }
+        let fields = split_fields(line, 9)
+        if fields.len() < 2 { continue }
+        let typed = trim_ws(fields[0])
+        let bangla = trim_ws(fields[1])
+        if typed == "" || bangla == "" { continue }
+        let count: u64 = 1
+        if fields.len() >= 3 {
+            let parsed = parse_u64(trim_ws(fields[2]))
+            if parsed.1 {
+                count = if parsed.0 == 0 { 1 } else { parsed.0 }
+            }
+        }
+        // Merge into any existing pair at the parsed count:
+        // learn() adds 1 per call, so call it `count` times.
+        for j in 0..count {
+            let _ = j
+            userdict_learn(mut dict, typed, bangla)
+        }
+    }
+    dict
+}
+
+// ---- user autocorrect text IO (v0.3.0) ----
+// The existing Autocorrect struct had no way to list or
+// persist its entries; these close the edit loop the
+// reference projects' autodict editors provide. Format:
+// "from<TAB>to" lines; import also accepts the Avro-style
+// first-space separator.
+
+/// The user-supplied autocorrect entries (not the built-in
+/// table — see `autocorrect_entries` for that).
+pub fn autocorrect_user_entries(rules: Autocorrect) -> Vec<(str, str)> {
+    let out = Vec.new<(str, str)>()
+    for i in 0..rules.entries.len() {
+        out.push(rules.entries[i].clone())
+    }
+    out
+}
+
+/// Render user autocorrect rules as "from<TAB>to" lines.
+pub fn autocorrect_export(rules: Autocorrect) -> str {
+    let out = ""
+    for i in 0..rules.entries.len() {
+        out.push(rules.entries[i].0.clone())
+        out.push("\t")
+        out.push(rules.entries[i].1.clone())
+        out.push("\n")
+    }
+    out
+}
+
+/// Parse autocorrect rules from text: one rule per line,
+/// tab-separated (or first-space-separated), blank lines
+/// and '#' comments skipped, malformed lines skipped.
+/// Later lines replace earlier ones for the same `from`.
+pub fn autocorrect_import(text: str) -> Autocorrect {
+    let rules = autocorrect_new()
+    let lines = split_lines(text)
+    for i in 0..lines.len() {
+        let line = lines[i]
+        if trim_ws(line) == "" { continue }
+        if line.byte(0) == 35 { continue }
+        let fields = split_fields(line, 9)
+        let from = ""
+        let to = ""
+        if fields.len() >= 2 {
+            from = trim_ws(fields[0])
+            to = trim_ws(fields[1])
+        } else {
+            // First-space separator (autodict.dct style).
+            let at: u64 = 0
+            let found = false
+            for j in 0..line.len() {
+                if line.byte(j) == 32 && !found {
+                    at = j
+                    found = true
+                }
+            }
+            if found {
+                from = trim_ws(line[0..at])
+                // Re-join the rest (may itself contain spaces).
+                to = trim_ws(line[at + 1..line.len()])
+            }
+        }
+        if from != "" && to != "" {
+            autocorrect_add(mut rules, from, to)
+        }
+    }
+    rules
+}
+
+// ---- learned candidates / transliteration ----
+
+/// Like `candidates`, but learned pairs from `dict` take
+/// part: an exact typed match scores
+/// 110000 + 10*min(count, 50) (above every built-in band,
+/// so a word the user keeps picking wins), a learned word
+/// the input is a prefix of scores
+/// 69000 + 10*min(count, 20). With an empty dict this is
+/// exactly `candidates(input)`.
+pub fn candidates_with(input: str, dict: UserDict) -> Vec<(str, u64)> {
+    let base = candidates(input)
+    if dict.entries.len() == 0 { return base }
+    let out = base
+    let parts = meta_split(input)
+    let lead_c = transliterate(parts.0)
+    let trail_c = transliterate(parts.2)
+    let core = parts.1
+    if core != "" {
+        for i in 0..dict.entries.len() {
+            let typed = dict.entries[i].0
+            let bangla = dict.entries[i].1
+            let count = dict.entries[i].2
+            let wrapped = ""
+            wrapped.push(lead_c)
+            wrapped.push(bangla)
+            wrapped.push(trail_c)
+            if typed == core {
+                push_scored(mut out, wrapped, 110000 + capped_count(count) * 10)
+            } else if input != "" && typed.starts_with(core) {
+                let c20: u64 = if count > 20 { 20 } else { count }
+                push_scored(mut out, wrapped, 69000 + c20 * 10)
+            }
+        }
+    }
+    sort_scored_desc(mut out)
+    if out.len() > 16 {
+        let capped = Vec.new<(str, u64)>()
+        for i in 0..16 {
+            capped.push(out[i].clone())
+        }
+        return capped
+    }
+    out
+}
+
+/// Top-8 texts of `candidates_with(input, dict)` — the
+/// learned counterpart of `suggest`.
+pub fn suggest_with(input: str, dict: UserDict) -> Vec<str> {
+    let ranked = candidates_with(input, dict)
+    let out = Vec.new<str>()
+    for i in 0..ranked.len() {
+        if out.len() >= 8 { break }
+        out.push(ranked[i].0.clone())
+    }
+    out
+}
+
+/// Like `transliterate`, but a learned pair for a whole
+/// typed word (and the compound/AllCaps/case variants of
+/// the lookup) outranks the built-in tables. Words the
+/// user never taught transliterate exactly as before.
+pub fn transliterate_user(s: str, dict: UserDict) -> str {
+    transliterate_impl(s, autocorrect_new(), dict)
+}
+
+/// True if `word` (Bangla) is known to the built-in
+/// dictionary check or was learned as a chosen Bangla word.
+pub fn is_in_dictionary_with(word: str, dict: UserDict) -> bool {
+    if is_in_dictionary(word) { return true }
+    for i in 0..dict.entries.len() {
+        if dict.entries[i].1 == word { return true }
+    }
+    false
+}
+
+/// Spell-check helper with learned words: words known via
+/// `is_in_dictionary_with` return an empty list; otherwise
+/// learned Bangla words within edit distance 2 come first
+/// (nearest first), followed by the built-in
+/// `spell_suggestions`, at most 5 total.
+pub fn spell_suggestions_with(word: str, dict: UserDict) -> Vec<str> {
+    if is_in_dictionary_with(word, dict) { return Vec.new<str>() }
+    if dict.entries.len() == 0 { return spell_suggestions(word) }
+    let out = Vec.new<str>()
+    let ys = cps(word)
+    // Learned near misses, nearest first (insertion into a
+    // tiny parallel list keeping (distance) order).
+    let learned = Vec.new<str>()
+    let dists = Vec.new<u64>()
+    for i in 0..dict.entries.len() {
+        let cand = dict.entries[i].1
+        let xs = cps(cand)
+        let dlen = if xs.len() > ys.len() { xs.len() - ys.len() } else { ys.len() - xs.len() }
+        if dlen > 2 { continue }
+        let d = edit_distance_pts(xs, ys, 2)
+        if d > 2 { continue }
+        // Insert before the first strictly farther entry.
+        let at: u64 = learned.len()
+        for j in 0..learned.len() {
+            if dists[j] > d {
+                at = j
+                break
+            }
+        }
+        let nl = Vec.new<str>()
+        let nd = Vec.new<u64>()
+        for j in 0..learned.len() {
+            if j == at {
+                nl.push(cand.clone())
+                nd.push(d)
+            }
+            nl.push(learned[j].clone())
+            nd.push(dists[j])
+        }
+        if at >= learned.len() {
+            nl.push(cand.clone())
+            nd.push(d)
+        }
+        learned = nl
+        dists = nd
+    }
+    for i in 0..learned.len() {
+        if out.len() >= 5 { break }
+        out.push(learned[i].clone())
+    }
+    if out.len() < 5 {
+        let builtin = spell_suggestions(word)
+        for i in 0..builtin.len() {
+            if out.len() >= 5 { break }
+            let w = builtin[i]
+            let seen = false
+            for j in 0..out.len() {
+                if out[j] == w { seen = true }
+            }
+            if !seen { out.push(w.clone()) }
+        }
+    }
+    out
+}

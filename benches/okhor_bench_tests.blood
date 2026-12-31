@@ -135,3 +135,49 @@ pub fn bench_autocorrect_tail(mut b: std.perf.Bencher) -> u64 {
     }
     acc
 }
+
+pub fn bench_transliterate_user(mut b: std.perf.Bencher) -> u64 {
+    let p = paragraph()
+    let dict = okhor.userdict_new()
+    okhor.userdict_learn(mut dict, "bhalobashi", "ভালোবাসি")
+    okhor.userdict_learn(mut dict, "shubho", "শুভ")
+    let acc: u64 = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(okhor.transliterate_user(p, dict).len())
+    }
+    acc
+}
+
+pub fn bench_candidates_with(mut b: std.perf.Bencher) -> u64 {
+    let dict = okhor.userdict_new()
+    okhor.userdict_learn(mut dict, "dhaka", "ঢাকা")
+    okhor.userdict_learn(mut dict, "bhalobashar", "ভালোবাসার")
+    okhor.userdict_learn(mut dict, "amargram", "আমারগ্রাম")
+    let acc: u64 = 0u64
+    while b.step() {
+        for i in 0..20 {
+            acc = acc.wrapping_add(okhor.candidates_with("bhalo", dict).len())
+            acc = acc.wrapping_add(okhor.candidates_with("dhaka", dict).len())
+            acc = acc.wrapping_add(okhor.candidates_with("bangl", dict).len())
+        }
+    }
+    acc
+}
+
+pub fn bench_layoutfile_parse(mut b: std.perf.Bencher) -> u64 {
+    let text = ""
+    text.push("<AvroKeyboardVersion>5</AvroKeyboardVersion>")
+    text.push("<LayoutName><![CDATA[Bench]]></LayoutName>")
+    for i in 0..20 {
+        text.push("<Key_a_Normal>কা</Key_a_Normal>")
+        text.push("<Key_b_Shift>খি</Key_b_Shift>")
+        text.push("<Key_COMMA_Normal>,</Key_COMMA_Normal>")
+    }
+    let acc: u64 = 0u64
+    while b.step() {
+        if okhor.layoutfile_parse(text).is_some() {
+            acc = acc.wrapping_add(1u64)
+        }
+    }
+    acc
+}

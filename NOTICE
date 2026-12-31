@@ -9,6 +9,7 @@ Bangla input-method projects:
     (https://github.com/mugli/Avro-Keyboard, MPL-2.0)
   * OpenBangla Keyboard by the OpenBangla project
     (https://github.com/OpenBangla/OpenBangla-Keyboard, GPL-3.0),
+    including riti (https://github.com/OpenBangla/riti, MPL-2.0),
     including its documentation of the related `riti`,
     `dhoni`, `poriborton`, `upodesh`, and `layout-editor`
     projects.
@@ -37,8 +38,17 @@ project were copied into Okhor. In particular:
     Keyboard's dictionary/autocorrect data files (GPL-3.0)
     and Avro Keyboard's dictionary files were not copied.
   * The reference repositories were cloned and read as text
-    only, for architectural analysis (`docs/ANALYSIS.md`).
-    Their code was not built, run, or imported.
+    only, for architectural analysis (`docs/ANALYSIS.md`,
+    `docs/REVERSE-ENGINEERING-MAP.md`). Their code was not
+    built, run, or imported.
+  * The Avro layout-file parser (`src/layoutfile.blood`,
+    v0.3.0) implements the v5 file *format* at spec level
+    (element names such as Key_<KEY>_<LAYER> and the factual
+    OEM key identifications); it embeds no layout file, key
+    legend, or image data from any reference project. The
+    suffix-junction rules in `src/dictionary.blood` (য়
+    insertion, ৎ->ত, ং->ঙ) are standard Bangla orthography
+    applied by original code.
 
 Trademarks and names
 --------------------

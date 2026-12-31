@@ -25,17 +25,20 @@ source code or dictionary/data files were copied from
 Avro Keyboard (MPL-2.0) or OpenBangla Keyboard (GPL-3.0);
 see `NOTICE` and `docs/ANALYSIS.md`.
 
-**Status: published 0.2.0.** Okhor is available on
+**Status: published 0.3.0.** Okhor is available on
 [GitHub](https://github.com/Zul-Qarnain/blood-okhor) and in
 the [blood.supply](https://blood.supply/registry/#/zul-qarnain/okhor)
 registry (see *Install* below).
 
-**Honest limits (0.2.0):** Okhor is a library/engine only —
+**Honest limits (0.3.0):** Okhor is a library/engine only —
 pure Blood conversion logic with no OS IME app shell yet
 (no IBus/TSF shell, GUI, or layout editor; see
 `docs/ROADMAP.md`), and the embedded dictionary is small
 (184 words; 142 autocorrect entries; root+suffix morphology
-recognises more forms by rule — see ARCHITECTURE). Unicode <-> Bijoy
+recognises more forms by rule — see ARCHITECTURE). Since
+0.3.0 users can teach missing words via the learned
+`UserDict`, and layout files in Avro v5 format can be
+imported as editable custom layouts. Unicode <-> Bijoy
 conversion is not included yet either.
 
 ## Install
@@ -43,7 +46,7 @@ conversion is not included yet either.
 From GitHub:
 
 ```sh
-blood pkg add github:Zul-Qarnain/blood-okhor@v0.2.0 --name okhor
+blood pkg add github:Zul-Qarnain/blood-okhor@v0.3.0 --name okhor
 ```
 
 Or from the [blood.supply registry](https://blood.supply/registry/#/zul-qarnain/okhor):
@@ -85,7 +88,7 @@ A second, larger probe of edge cases lives in
 
 ## API
 
-Namespace `okhor`, version `0.2.0` (`okhor.version()`).
+Namespace `okhor`, version `0.3.0` (`okhor.version()`).
 
 ### Avro Phonetic — English -> Bangla
 
@@ -138,7 +141,8 @@ shift+AltGr.
 
 ### Typing automation (pure functions over Bangla text)
 
-- `form_vowels(s)` — অ + kar -> independent vowel (অা -> আ).
+- `form_vowels(s)` — অ + kar -> independent vowel (অা -> আ);
+  since 0.3.0 also a word-start kar (া -> আ) and hasanta+kar (্ু -> উ).
 - `join_kars(s)` — preposed-kar reordering and ে+া -> ো
   joining for fixed-layout typing order (িক -> কি).
 - `fix_chandrabindu(s)` — ঁ position fixing (কঁা -> কাঁ).
@@ -166,6 +170,46 @@ The embedded list is deliberately small and original; a
 large corpus needs a permissively licensed word list, not a
 copied one (roadmap).
 
+### Learned user dictionary (0.3.0)
+
+- `userdict_new()`, `userdict_learn(dict, typed, bangla)` —
+  teach typed->Bangla pairings with commit counts (stronger
+  counts win competing outcomes for one typed word).
+- `userdict_count`, `userdict_forget`, `userdict_len`,
+  `userdict_entries` — inspect/maintain the learned pairs.
+- `userdict_export(dict)` / `userdict_import(text)` — TSV
+  lines (`typed<TAB>bangla<TAB>count`) for shell persistence.
+- `candidates_with(input, dict)` / `suggest_with(input, dict)` —
+  learned exact picks outrank every built-in band; an empty
+  dict returns `candidates(input)` exactly.
+- `transliterate_user(s, dict)` — learned whole-word pairs
+  (and their case/compound variants) win over built-ins.
+- `is_in_dictionary_with(word, dict)`,
+  `spell_suggestions_with(word, dict)` — learned words count
+  as known to the spellchecker.
+- `autocorrect_user_entries(rules)`, `autocorrect_export(rules)`,
+  `autocorrect_import(text)` — list/persist user rules as
+  `from<TAB>to` lines (space-separated autodict lines import too).
+
+Also new in 0.3.0: suffix junctions (মা + ের = মায়ের) and
+compound stem+suffix transliteration (`manushgulo` ->
+মানুষগুলো), punctuation-aware `candidates` (`ami,` keeps its
+comma on every candidate), ALL-CAPS lookup + letter-name
+candidates (`FACEBOOK` -> ফেসবুক, `USA` offers ইউএসএ), and
+autocorrect-produced words recognised as dictionary roots
+(সবের is known).
+
+### Custom layout files (0.3.0)
+
+- `layoutfile_parse(text) -> Option<CustomLayout>` — parse an
+  Avro layout file (v5 format: `Key_<KEY>_<LAYER>` elements,
+  CDATA/entities understood) into an editable layout; None for
+  non-5 versions or keyless text. No layout data is embedded.
+- `custom_layout_new(name)`, `custom_layout_set(cs, key, layer, value)`,
+  `custom_layout_key(cs, key, layer)`, `custom_layout_name(cs)`.
+- `convert_keys_custom(cs, keys)`, `convert_keys_custom_altgr`,
+  `convert_keys_custom_normalized` — custom-layout typing.
+
 ### Reverse phonetic — Bangla -> Latin
 
 - `bangla_to_phonetic(s)` — scheme read backwards.
@@ -188,6 +232,12 @@ okhor.session_candidates(s)             // ranked hints for current word
 okhor.session_backspace(mut s)          // grapheme-safe
 okhor.session_commit(mut s)             // -> "আমি", clears input
 okhor.session_set_layout(mut s, "probhat")  // fixed-layout mode
+okhor.session_commit_candidate(mut s, 0)    // commit chosen candidate
+okhor.session_backspace_word(mut s)         // delete current word
+okhor.session_feed_altgr(mut s, "a")        // AltGr layer (fixed modes)
+let d = okhor.userdict_new()
+okhor.session_commit_learn(mut s, mut d, 0) // commit + learn the pairing
+okhor.session_new_custom(custom_layout)     // parsed layout-file mode
 ```
 
 Key-by-key composition equals `transliterate(whole)` at

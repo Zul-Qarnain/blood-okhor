@@ -232,6 +232,41 @@ priv const AUTO_SORTED: [u64; 142] = [
     53, 119, 52, 15, 30, 39, 9, 6, 12, 10,
 ]
 
+// v0.3.0 generated indexes (same offline method as above):
+// AUTO_VAL_SORTED sorts autocorrect *values* so a produced
+// Bangla word (সব from shob) can be recognised as a root by
+// binary search; AUTO_CP_LEN holds autocorrect key lengths
+// in codepoints for the compound-stem candidate scan.
+priv const AUTO_VAL_SORTED: [u64; 142] = [
+    36, 49, 8, 31, 123, 114, 121, 51, 122, 132, 92, 10,
+    14, 3, 7, 106, 127, 59, 26, 116, 118, 85, 6, 68,
+    2, 126, 125, 29, 115, 17, 131, 41, 42, 62, 117, 61,
+    134, 21, 91, 73, 11, 136, 137, 113, 44, 43, 94, 57,
+    88, 100, 71, 15, 66, 1, 82, 60, 52, 53, 119, 54,
+    102, 141, 129, 72, 135, 23, 37, 76, 109, 34, 93, 77,
+    25, 56, 20, 35, 0, 19, 128, 27, 74, 75, 124, 30,
+    133, 80, 78, 81, 140, 95, 96, 55, 38, 39, 40, 9,
+    90, 18, 47, 110, 32, 101, 13, 4, 63, 45, 86, 107,
+    83, 108, 79, 58, 16, 130, 104, 105, 138, 50, 89, 69,
+    70, 111, 112, 5, 64, 65, 97, 98, 99, 48, 24, 67,
+    103, 46, 120, 33, 28, 87, 139, 84, 12, 22,
+]
+
+priv const AUTO_CP_LEN: [u64; 142] = [
+    8, 8, 8, 8, 6, 8, 7, 5, 6, 5, 7, 6,
+    8, 9, 9, 7, 6, 8, 5, 5, 5, 6, 5, 6,
+    5, 6, 2, 3, 6, 7, 10, 6, 6, 6, 4, 6,
+    5, 9, 10, 9, 10, 7, 7, 5, 3, 4, 7, 6,
+    6, 5, 6, 4, 5, 7, 5, 4, 4, 6, 7, 9,
+    5, 6, 4, 6, 4, 6, 6, 6, 6, 6, 5, 4,
+    5, 4, 5, 4, 4, 5, 7, 3, 5, 3, 6, 4,
+    9, 6, 6, 10, 6, 7, 6, 5, 7, 8, 6, 6,
+    7, 6, 9, 9, 5, 6, 6, 5, 6, 5, 3, 7,
+    4, 5, 4, 8, 7, 6, 4, 5, 6, 6, 3, 5,
+    3, 3, 4, 6, 5, 5, 6, 7, 6, 7, 7, 5,
+    5, 9, 4, 3, 6, 5, 6, 10, 6, 6,
+]
+
 priv const WORD_WEIGHT: [u64; 184] = [
     90, 90, 90, 90, 90, 90, 55, 90, 90, 90, 55, 90,
     90, 90, 90, 40, 90, 85, 85, 65, 90, 90, 60, 60,
@@ -302,12 +337,12 @@ priv const WORD_REV_CP_LEN: [u64; 184] = [
 // (মানুষগুলোকে -> মানুষ), and generated forms are heuristic
 // suggestions, not a grammar.
 
-priv const STRIP_SUFFIXES: [str; 10] = [
-    "গুলো", "থেকে", "খানা", "গুলি", "দের", "কে", "তে", "ের", "টা", "র",
+priv const STRIP_SUFFIXES: [str; 11] = [
+    "গুলো", "থেকে", "খানা", "গুলি", "দের", "কে", "তে", "ের", "এর", "টা", "র",
 ]
 
-priv const GEN_SUFFIX_BN: [str; 6] = ["গুলো", "গুলি", "দের", "কে", "তে", "র"]
-priv const GEN_SUFFIX_REV: [str; 6] = ["gulo", "guli", "der", "ke", "te", "r"]
+priv const GEN_SUFFIX_BN: [str; 7] = ["গুলো", "গুলি", "দের", "কে", "তে", "র", "ের"]
+priv const GEN_SUFFIX_REV: [str; 7] = ["gulo", "guli", "der", "ke", "te", "r", "er"]
 
 // ---- indexed lookups (sorted tables + binary search) ----
 
@@ -360,7 +395,93 @@ fn auto_lower_bound(key: str) -> u64 {
     lo
 }
 
-/// The built-in autocorrect entry for one typed word, if any.
+fn auto_val_lower_bound(word: str) -> u64 {
+    let lo: u64 = 0
+    let hi: u64 = 142
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if str_lt(AUTOCORRECT[AUTO_VAL_SORTED[mid]].1, word) {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    lo
+}
+
+// ---- suffix junctions (v0.3.0) ----
+//
+// When a suffix joins a Bangla base, three orthographic
+// adjustments are standard: a vowel-final base takes য় before
+// a kar-initial suffix (মা + ের = মায়ের); a final ৎ becomes ত
+// (জগৎ + এর = জগতের); a final ং becomes ঙ (রং + এর = রঙের).
+// `join_suffix` applies them when generating; recognition tries
+// the inverse stem variants. This is the same junction logic
+// the reference IMEs apply between dictionary bases and their
+// suffix tables (see docs/REVERSE-ENGINEERING-MAP.md).
+
+fn is_vowel_class_cp(cp: u64) -> bool {
+    if is_bangla_kar_cp(cp) { return true }
+    cp == 0x0985 || cp == 0x0986 || cp == 0x0987 || cp == 0x0988
+        || cp == 0x0989 || cp == 0x098A || cp == 0x098B || cp == 0x098C
+        || cp == 0x098F || cp == 0x0990 || cp == 0x0993 || cp == 0x0994
+        || cp == 0x09E1
+}
+
+fn second_last_cp(s: str) -> u64 {
+    let points = cps(s)
+    if points.len() < 2 { return 0 }
+    points[points.len() - 2]
+}
+
+fn last_cp(s: str) -> u64 {
+    let points = cps(s)
+    if points.len() == 0 { return 0 }
+    points[points.len() - 1]
+}
+
+fn first_cp(s: str) -> u64 {
+    let points = cps(s)
+    if points.len() == 0 { return 0 }
+    points[0]
+}
+
+fn drop_last_cp_str(s: str) -> str {
+    let points = cps(s)
+    if points.len() == 0 { return "" }
+    str_of(points, 0, points.len() - 1)
+}
+
+/// `base` + `suffix` with the standard junctions applied:
+/// `join_suffix("মা", "ের")` is "মায়ের";
+/// `join_suffix("জগৎ", "ের")` is "জগতের" (ৎ -> ত);
+/// `join_suffix("রং", "ের")` is "রঙের" (ং -> ঙ);
+/// `join_suffix("মানুষ", "গুলো")` is "মানুষগুলো" (unchanged).
+fn join_suffix(base: str, suffix: str) -> str {
+    if base == "" { return suffix.clone() }
+    if suffix == "" { return base.clone() }
+    let last = last_cp(base)
+    let first = first_cp(suffix)
+    let out = base.clone()
+    if last == 0x09CE {
+        out = drop_last_cp_str(base)
+        out.push("ত")
+    } else if last == 0x0982 {
+        out = drop_last_cp_str(base)
+        out.push("ঙ")
+    } else if is_vowel_class_cp(last) && is_bangla_kar_cp(first) {
+        out.push("য়")
+    }
+    out.push(suffix)
+    out
+}
+
+// Roman-spelling companion of join_suffix: a vowel-final base
+// spells the inserted য় as "y" before a kar-initial suffix
+// (মা "ma" + ের "er" -> "mayer", not "maer").
+fn rev_join_needs_y(base_bn: str, suffix_bn: str) -> bool {
+    is_vowel_class_cp(last_cp(base_bn)) && is_bangla_kar_cp(first_cp(suffix_bn))
+}
 /// `autocorrect_word("facebook")` is `.Some("ফেসবুক")`.
 /// Binary search over the sorted key index: O(log 142).
 pub fn autocorrect_word(word: str) -> Option<str> {
@@ -398,14 +519,63 @@ fn dict_exact(word: str) -> bool {
     at < 184 && WORDS[WORD_SORTED[at]] == word
 }
 
-fn dict_known_depth(word: str, depth: u64) -> bool {
+// A root is a listed word OR a Bangla word some autocorrect
+// entry produces (সব from shob): such words head real
+// suffixed forms (সবের) even when they are not roots above.
+fn dict_root_exact(word: str) -> bool {
     if dict_exact(word) { return true }
+    let at = auto_val_lower_bound(word)
+    at < 142 && AUTOCORRECT[AUTO_VAL_SORTED[at]].1 == word
+}
+
+// The dictionary word whose reverse-phonetic spelling is
+// exactly `rev`, if any (binary search over WORD_REV_SORTED).
+fn dict_word_by_rev(rev: str) -> Option<str> {
+    let at = rev_lower_bound(rev)
+    if at < 184 && WORD_REV[WORD_REV_SORTED[at]] == rev {
+        return .Some(WORDS[WORD_REV_SORTED[at]].clone())
+    }
+    .None
+}
+
+// Stem variants to try after stripping a suffix, undoing the
+// join_suffix junctions: a surface stem in য় may come from a
+// vowel-final root (মায়ে -> মা), in ত from a ৎ-final root
+// (জগত -> জগৎ), in ঙ from an ং-final root (রঙ -> রং).
+fn try_stem_variants(stem: str, depth: u64) -> bool {
+    if dict_known_depth(stem, depth) { return true }
+    let last = last_cp(stem)
+    if last == 0x09DF {
+        if dict_known_depth(drop_last_cp_str(stem), depth) { return true }
+    }
+    // Decomposed য় (য + nukta ়) drops as a pair: the
+    // phonetic scheme emits that spelling for word-final y.
+    if last == 0x09BC && second_last_cp(stem) == 0x09AF {
+        if dict_known_depth(drop_last_cp_str(drop_last_cp_str(stem)), depth) {
+            return true
+        }
+    }
+    if last == 0x09A4 {
+        let v = drop_last_cp_str(stem)
+        v.push("ৎ")
+        if dict_known_depth(v, depth) { return true }
+    }
+    if last == 0x0999 {
+        let v = drop_last_cp_str(stem)
+        v.push("ং")
+        if dict_known_depth(v, depth) { return true }
+    }
+    false
+}
+
+fn dict_known_depth(word: str, depth: u64) -> bool {
+    if dict_root_exact(word) { return true }
     if depth == 0 { return false }
     for i in 0..STRIP_SUFFIXES.len() {
         let sfx = STRIP_SUFFIXES[i]
         if word.len() > sfx.len() && word.ends_with(sfx) {
             let root = word[0..word.len() - sfx.len()]
-            if dict_known_depth(root, depth - 1) { return true }
+            if try_stem_variants(root, depth - 1) { return true }
         }
     }
     false
@@ -510,6 +680,99 @@ fn push_scored(mut list: Vec<(str, u64)>, item: str, score: u64) {
     list.push((item.clone(), score))
 }
 
+fn sort_scored_desc(mut list: Vec<(str, u64)>) {
+    for i in 1..list.len() {
+        let j = i
+        loop {
+            if j == 0 || list[j - 1].1 >= list[j].1 { break }
+            let tmp = (list[j - 1].0.clone(), list[j - 1].1)
+            list[j - 1] = (list[j].0.clone(), list[j].1)
+            list[j] = tmp
+            j = j - 1
+        }
+    }
+}
+
+fn letter_name_of(b: u8) -> str {
+    if b >= 48 && b <= 57 { return cp_str(0x09E6 + (b - 48).to_u64()) }
+    if b == 65 { return "এ" }
+    if b == 66 { return "বি" }
+    if b == 67 { return "সি" }
+    if b == 68 { return "ডি" }
+    if b == 69 { return "ই" }
+    if b == 70 { return "এফ" }
+    if b == 71 { return "জি" }
+    if b == 72 { return "এইচ" }
+    if b == 73 { return "আই" }
+    if b == 74 { return "জে" }
+    if b == 75 { return "কে" }
+    if b == 76 { return "এল" }
+    if b == 77 { return "এম" }
+    if b == 78 { return "এন" }
+    if b == 79 { return "ও" }
+    if b == 80 { return "পি" }
+    if b == 81 { return "কিউ" }
+    if b == 82 { return "আর" }
+    if b == 83 { return "এস" }
+    if b == 84 { return "টি" }
+    if b == 85 { return "ইউ" }
+    if b == 86 { return "ভি" }
+    if b == 87 { return "ডব্লিউ" }
+    if b == 88 { return "এক্স" }
+    if b == 89 { return "ওয়াই" }
+    if b == 90 { return "জেড" }
+    ""
+}
+
+// Bangla letter-name spelling of an ALL-CAPS token, as the
+// reference IMEs offer for abbreviations: `USA` -> ইউএসএ,
+// `AMRA` -> এএমআরআ... (each capital read as its Bangla
+// letter name, digits as Bangla digits). Returns "" unless
+// the whole input is A-Z/0-9 with at least two characters
+// and at least one letter.
+fn letter_name_spelling(input: str) -> str {
+    if input.len() < 2 { return "" }
+    let out = ""
+    let has_letter = false
+    for i in 0..input.len() {
+        let b = input.byte(i)
+        let name = letter_name_of(b)
+        if name == "" { return "" }
+        if b >= 65 && b <= 90 { has_letter = true }
+        out.push(name)
+    }
+    if !has_letter { return "" }
+    out
+}
+
+// Meta characters that may cling to a typed word (punctuation
+// and brackets). Colon, backtick and caret are scheme
+// characters (ঃ, escape, ঁ) and are deliberately excluded.
+fn is_meta_byte(b: u8) -> bool {
+    b == 32 || b == 33 || b == 34 || b == 35 || b == 36 || b == 37
+        || b == 38 || b == 39 || b == 40 || b == 41 || b == 42 || b == 43
+        || b == 44 || b == 45 || b == 46 || b == 47 || b == 59 || b == 60
+        || b == 61 || b == 62 || b == 63 || b == 64 || b == 91 || b == 92
+        || b == 93 || b == 95 || b == 123 || b == 124 || b == 125 || b == 126
+}
+
+// Split `input` into (leading meta, core, trailing meta).
+fn meta_split(input: str) -> (str, str, str) {
+    let lead_end: u64 = 0
+    while lead_end < input.len() && is_meta_byte(input.byte(lead_end)) {
+        lead_end = lead_end + 1
+    }
+    let trail_start: u64 = input.len()
+    while trail_start > lead_end && is_meta_byte(input.byte(trail_start - 1)) {
+        trail_start = trail_start - 1
+    }
+    (
+        input[0..lead_end].clone(),
+        input[lead_end..trail_start].clone(),
+        input[trail_start..input.len()].clone(),
+    )
+}
+
 /// Ranked Bangla candidates for phonetic `input`, as
 /// (candidate, score) pairs, highest score first, at most 16.
 /// Score bands (part of the v0.2.0 API): exact autocorrect
@@ -522,7 +785,37 @@ fn push_scored(mut list: Vec<(str, u64)>, item: str, score: u64) {
 /// 40000 - 1000*distance + 5*weight; generated root+suffix
 /// forms (গুলো/গুলি/দের/কে/তে/র) 30000 + 20*weight - index.
 /// `candidates("bhalo")[0]` is ("ভালো", 90000).
+///
+/// v0.3.0 additions (existing bands unchanged): leading and
+/// trailing meta characters are split off, the core is
+/// ranked, and every candidate is re-wrapped with the
+/// transliterated meta pieces (so `candidates("ami,")` stays
+/// in the comma's world); a fully typed root+suffix form
+/// scores 95000 - index (94000 while still typing the
+/// suffix), above raw transliteration which would conjunct
+/// the joint; an ALL-CAPS token also offers its Bangla
+/// letter-name spelling at 5000.
 pub fn candidates(input: str) -> Vec<(str, u64)> {
+    if input == "" { return candidates_core(input) }
+    let parts = meta_split(input)
+    if parts.1 == "" || (parts.0 == "" && parts.2 == "") {
+        return candidates_core(input)
+    }
+    let lead_c = transliterate(parts.0)
+    let trail_c = transliterate(parts.2)
+    let core = candidates_core(parts.1)
+    let out = Vec.new<(str, u64)>()
+    for i in 0..core.len() {
+        let t = ""
+        t.push(lead_c)
+        t.push(core[i].0)
+        t.push(trail_c)
+        out.push((t, core[i].1))
+    }
+    out
+}
+
+fn candidates_core(input: str) -> Vec<(str, u64)> {
     let out = Vec.new<(str, u64)>()
     if input == "" { return out }
     let hit = autocorrect_word(input)
@@ -581,29 +874,57 @@ pub fn candidates(input: str) -> Vec<(str, u64)> {
         if !rev.starts_with(input) && !input.starts_with(rev) { continue }
         for sfx in 0..GEN_SUFFIX_BN.len() {
             let grev = rev.clone()
+            if rev_join_needs_y(WORDS[i], GEN_SUFFIX_BN[sfx]) {
+                grev.push("y")
+            }
             grev.push(GEN_SUFFIX_REV[sfx].clone())
             if grev.starts_with(input) && grev != input {
-                let form = WORDS[i].clone()
-                form.push(GEN_SUFFIX_BN[sfx].clone())
                 push_scored(
                     mut out,
-                    form,
+                    join_suffix(WORDS[i], GEN_SUFFIX_BN[sfx]),
                     30000 + WORD_WEIGHT[i] * 20 - i,
+                )
+            } else if grev == input {
+                // Fully typed root+suffix: outranks the raw
+                // phonetic string, which conjuncts the joint.
+                push_scored(
+                    mut out,
+                    join_suffix(WORDS[i], GEN_SUFFIX_BN[sfx]),
+                    95000 - i,
                 )
             }
         }
     }
-    // Insertion sort by score, descending (list is small).
-    for i in 1..out.len() {
-        let j = i
-        loop {
-            if j == 0 || out[j - 1].1 >= out[j].1 { break }
-            let tmp = (out[j - 1].0.clone(), out[j - 1].1)
-            out[j - 1] = (out[j].0.clone(), out[j].1)
-            out[j] = tmp
-            j = j - 1
+    // Compound stems (v0.3.0): typed = an autocorrect key
+    // plus a suffix spelling (manushgulo). The raw scheme
+    // conjuncts the joint (মানুশ্গুলো); the joined dictionary
+    // form (মানুষগুলো) scores 95000 once fully typed, 94000
+    // while the suffix is still being typed.
+    for i in 0..AUTOCORRECT.len() {
+        if ys.len() <= AUTO_CP_LEN[i] { continue }
+        let stem = AUTOCORRECT[i].0
+        if !input.starts_with(stem) { continue }
+        let base = AUTOCORRECT[i].1
+        for sfx in 0..GEN_SUFFIX_BN.len() {
+            let grev = stem.clone()
+            if rev_join_needs_y(base, GEN_SUFFIX_BN[sfx]) {
+                grev.push("y")
+            }
+            grev.push(GEN_SUFFIX_REV[sfx].clone())
+            if grev.starts_with(input) {
+                let band: u64 = if grev == input { 95000 } else { 94000 }
+                push_scored(
+                    mut out,
+                    join_suffix(base, GEN_SUFFIX_BN[sfx]),
+                    band - i,
+                )
+            }
         }
     }
+    // All-caps letter-name reading, low in the list.
+    let lname = letter_name_spelling(input)
+    if lname != "" { push_scored(mut out, lname, 5000) }
+    sort_scored_desc(mut out)
     if out.len() > 16 {
         let capped = Vec.new<(str, u64)>()
         for i in 0..16 {

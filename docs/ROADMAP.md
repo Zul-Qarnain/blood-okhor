@@ -1,6 +1,6 @@
 # Okhor roadmap
 
-Okhor 0.2.0 is a pure-Blood Bangla input-method logic library:
+Okhor 0.3.0 is a pure-Blood Bangla input-method logic library:
 Avro Phonetic engine, five fixed layouts, typing automation,
 suggestions/autocorrect/dictionary helpers, and reverse
 phonetic. Everything below is **not** in 0.2.0. Each item is
@@ -9,6 +9,20 @@ criteria. Nothing has been filed yet. Okhor 0.2.0 is
 published (GitHub `Zul-Qarnain/blood-okhor` and the
 blood.supply registry `zul-qarnain/okhor`); the publish
 issue at the end is done, the rest below remains roadmap.
+
+## Note (0.3.0): shipped since the issues below were written
+- Learned user dictionary (`src/userdict.blood`): learn with
+  counts, TSV export/import, learned-aware candidates/
+  transliteration/spellcheck, session commit-and-learn.
+- Avro layout file v5 import (`src/layoutfile.blood`):
+  original parser -> editable CustomLayout, custom
+  converters, custom sessions, per-key AltGr feeding.
+- Suffix junctions + compound stem transliteration,
+  punctuation-aware candidates, ALL-CAPS handling,
+  word-start vowel forming. See `CHANGELOG.md` [0.3.0] and
+  `docs/REVERSE-ENGINEERING-MAP.md` (the static analysis
+  behind these choices). The OS-shell, Bijoy, and large
+  dictionary issues below remain open.
 
 ## Note (0.2.0): shipped since the issues below were written
 - Incremental session API (`src/session.blood`), ranked
@@ -56,7 +70,7 @@ issue at the end is done, the rest below remains roadmap.
 - Acceptance: edit Probhat "a" normal layer, convert, observe
   the edit; round-trip save/load preserves all 47×4 cells.
 
-## Issue: Avro layout file v5 import
+## Issue: Avro layout file v5 import — DONE in 0.3.0 (parser in `src/layoutfile.blood`; original issue text kept below)
 - Parser for the factual Avro v5 layout-file key mapping
   (the same Key_*_Normal/AltGr naming the reference projects
   use), producing an editable layout value.
@@ -83,7 +97,7 @@ issue at the end is done, the rest below remains roadmap.
 - Acceptance: exact-codepoint tests for a documented basic
   subset; unmapped characters have a stated policy.
 
-## Issue: Auto-learned user dictionary (autodict)
+## Issue: Auto-learned user dictionary (autodict) — DONE in 0.3.0 (`src/userdict.blood`; original issue text kept below)
 - User-added words (beyond autocorrect pairs) consulted by
   `suggest`/`spell_suggestions`, persisted by the shell.
 - Acceptance: `add_word` + `suggest` round-trip test;

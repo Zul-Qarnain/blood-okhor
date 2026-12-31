@@ -287,7 +287,7 @@ test "digits and helpers" {
     assert okhor.to_ascii_digits("সাল ২০২৬") == "সাল 2026"
     assert okhor.contains_bangla("ami আমি")
     assert !okhor.contains_bangla("ami")
-    assert okhor.version() == "0.2.0"
+    assert okhor.version() == "0.3.0"
     assert okhor.phonetic_scheme().len() >= 50
 }
 
@@ -741,4 +741,264 @@ test "grapheme cluster safety" {
     okhor.session_feed(mut s2, "ক্ষ")
     okhor.session_backspace(mut s2)
     assert okhor.session_input(s2) == ""
+}
+
+test "userdict learn and candidate preference" {
+    let dict = okhor.userdict_new()
+    // Empty dict: candidates_with is exactly candidates.
+    let plain = okhor.candidates("bhalo")
+    let with_empty = okhor.candidates_with("bhalo", dict)
+    assert with_empty.len() == plain.len()
+    assert with_empty[0].0 == plain[0].0
+    assert with_empty[0].1 == plain[0].1
+    // A learned pair round-trips through transliterate_user
+    // and outranks every built-in band in candidates_with.
+    okhor.userdict_learn(mut dict, "amargram", "আমারগ্রাম")
+    assert okhor.userdict_count(dict, "amargram", "আমারগ্রাম") == 1
+    assert okhor.transliterate_user("amargram", dict) == "আমারগ্রাম"
+    let ranked = okhor.candidates_with("amargram", dict)
+    assert ranked[0].0 == "আমারগ্রাম"
+    assert ranked[0].1 == 110010
+    assert okhor.suggest_with("amargram", dict)[0] == "আমারগ্রাম"
+    // While typing a prefix of it, the learned word is offered.
+    assert okhor.suggest_with("amargr", dict).contains("আমারগ্রাম")
+    // Frequency wins competing outcomes for one typed word,
+    // and learned words beat the built-in table (dhaka ঢাকা).
+    okhor.userdict_learn(mut dict, "dhaka", "ঢাকা")
+    okhor.userdict_learn(mut dict, "dhaka", "ধাকা")
+    okhor.userdict_learn(mut dict, "dhaka", "ধাকা")
+    okhor.userdict_learn(mut dict, "dhaka", "ধাকা")
+    assert okhor.userdict_count(dict, "dhaka", "ধাকা") == 3
+    assert okhor.transliterate_user("dhaka", dict) == "ধাকা"
+    assert okhor.transliterate("dhaka") == "ঢাকা"
+    // Forget removes every outcome for a typed word.
+    assert okhor.userdict_forget(mut dict, "dhaka") == 2
+    assert okhor.userdict_count(dict, "dhaka", "ধাকা") == 0
+    assert okhor.transliterate_user("dhaka", dict) == "ঢাকা"
+    assert okhor.userdict_len(dict) == 1
+    assert okhor.userdict_entries(dict)[0].0 == "amargram"
+}
+
+test "userdict export import" {
+    let dict = okhor.userdict_new()
+    okhor.userdict_learn(mut dict, "ami", "আমি")
+    okhor.userdict_learn(mut dict, "ami", "আমি")
+    okhor.userdict_learn(mut dict, "dhaka", "ঢাকা")
+    let text = okhor.userdict_export(dict)
+    assert text == "ami\tআমি\t2\ndhaka\tঢাকা\t1\n"
+    let back = okhor.userdict_import(text)
+    assert okhor.userdict_len(back) == 2
+    assert okhor.userdict_count(back, "ami", "আমি") == 2
+    assert okhor.transliterate_user("ami", back) == "আমি"
+    // Comments, blanks and malformed lines are skipped;
+    // a missing count defaults to 1.
+    let messy = okhor.userdict_import("# note\n\nbadline\nami\tআমি\t3\nsingle\nx\t\n")
+    assert okhor.userdict_len(messy) == 1
+    assert okhor.userdict_count(messy, "ami", "আমি") == 3
+    assert okhor.userdict_export(okhor.userdict_new()) == ""
+}
+
+test "userdict spellcheck integration" {
+    let dict = okhor.userdict_new()
+    okhor.userdict_learn(mut dict, "zelam", "জেলাম")
+    assert okhor.is_in_dictionary_with("জেলাম", dict)
+    assert okhor.spell_suggestions_with("জেলাম", dict).len() == 0
+    // Near miss of a learned word suggests the learned word.
+    let fixes = okhor.spell_suggestions_with("জেলা", dict)
+    assert fixes.contains("জেলাম")
+    // Built-in behaviour unchanged for dict-known words.
+    assert okhor.spell_suggestions_with("বাংলা", dict).len() == 0
+    assert okhor.is_in_dictionary_with("বাংলা", dict)
+}
+
+test "autocorrect text export import" {
+    let rules = okhor.autocorrect_new()
+    okhor.autocorrect_add(mut rules, "ami", "আমি!")
+    okhor.autocorrect_add(mut rules, "dhaka", "ঢাকা!")
+    assert okhor.autocorrect_user_entries(rules).len() == 2
+    let text = okhor.autocorrect_export(rules)
+    assert text == "ami\tআমি!\ndhaka\tঢাকা!\n"
+    let back = okhor.autocorrect_import(text)
+    assert okhor.transliterate_with("ami dhaka", back) == "আমি! ঢাকা!"
+    // Space-separated lines (autodict.dct style) and
+    // comments/malformed lines are handled.
+    let spacey = okhor.autocorrect_import("# c\nami আমি!\n\nbadline\ndhaka ঢাকা!\n")
+    assert okhor.transliterate_with("ami dhaka", spacey) == "আমি! ঢাকা!"
+    assert okhor.autocorrect_user_entries(back).len() == 2
+}
+
+test "suffix junctions and compound stems" {
+    // Expected forms built from the engine itself so
+    // codepoints (য়, ং) match exactly.
+    let mayer = okhor.transliterate_raw("mayer")
+    assert okhor.is_in_dictionary(mayer)
+    assert okhor.spell_suggestions(mayer).len() == 0
+    let manush = okhor.transliterate("manush")
+    let manushgulo = manush.clone()
+    manushgulo.push("গুলো")
+    assert okhor.transliterate("manushgulo") == manushgulo
+    let c = okhor.candidates("manushgulo")
+    assert c[0].0 == manushgulo
+    assert c[0].1 > 90000
+    let shob = okhor.transliterate("shob")
+    let shober = shob.clone()
+    shober.push("ের")
+    assert okhor.transliterate("shober") == shober
+    assert okhor.is_in_dictionary(shober)
+    let manushke = manush.clone()
+    manushke.push("কে")
+    assert okhor.transliterate("manushke") == manushke
+    let mayer_joined = okhor.transliterate_raw("ma")
+    mayer_joined.push("য়")
+    mayer_joined.push("ের")
+    assert okhor.candidates("mayer")[0].0 == mayer_joined
+    assert okhor.is_in_dictionary(mayer_joined)
+    // join_suffix junctions, exercised through recognition:
+    // a ৎ-final root is not built in, but stem variants must
+    // not break existing recognition.
+    assert okhor.is_in_dictionary("মানুষের")
+    assert okhor.is_in_dictionary("বাংলার")
+}
+
+test "meta-aware candidates and case handling" {
+    assert okhor.suggest("ami,")[0] == "আমি,"
+    let c = okhor.candidates("ami,")
+    for i in 0..c.len() {
+        assert c[i].0.ends_with(",")
+    }
+    assert okhor.suggest("(ami)")[0] == "(আমি)"
+    assert okhor.candidates("ami.")[0].0 == okhor.transliterate("ami.")
+    assert okhor.transliterate("FACEBOOK") == "ফেসবুক"
+    assert okhor.transliterate("AMRA") == "আমরা"
+    assert okhor.candidates("USA").len() >= 2
+    let usa = okhor.candidates("USA")
+    let found = false
+    for i in 0..usa.len() {
+        if usa[i].0 == "ইউএসএ" { found = true }
+    }
+    assert found
+    // Phonetic capitals keep their scheme meaning.
+    assert okhor.transliterate("Taka") == "টাকা"
+    assert okhor.transliterate_raw("USA") == "ঊশা"
+}
+
+test "word-start vowel forming" {
+    assert okhor.form_vowels("া") == "আ"
+    assert okhor.form_vowels("্ু") == "উ"
+    assert okhor.form_vowels("ক া") == "ক আ"
+    assert okhor.form_vowels("কা") == "কা"
+    let dbl = okhor.normalize_typing("্্")
+    assert dbl.len() == 6
+    assert dbl.starts_with("্")
+    assert okhor.convert_keys_normalized("probhat", "a") == "আ"
+    // Conjunct-internal hasanta is untouched.
+    assert okhor.form_vowels("স্কু") == "স্কু"
+}
+
+test "layoutfile parse invented fixture" {
+    // Invented key legends solely to exercise the parser;
+    // no reference layout data is embedded in this package.
+    let text = ""
+    text.push("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    text.push("<Layout>\n")
+    text.push("<AvroKeyboardVersion>5</AvroKeyboardVersion>\n")
+    text.push("<LayoutName><![CDATA[TestLayout]]></LayoutName>\n")
+    text.push("<KeyData>\n")
+    text.push("<Key_a_Normal><![CDATA[কা]]></Key_a_Normal>\n")
+    text.push("<Key_a_Shift>কি</Key_a_Shift>\n")
+    text.push("<Key_b_Normal>&amp;</Key_b_Normal>\n")
+    text.push("<Key_c_Normal>&#2453;</Key_c_Normal>\n")
+    text.push("<Key_COMMA_Normal>,</Key_COMMA_Normal>\n")
+    text.push("<Key_OEM1_Shift>X;</Key_OEM1_Shift>\n")
+    text.push("<Key_1_Shift>1!</Key_1_Shift>\n")
+    text.push("</KeyData>\n</Layout>\n")
+    let parsed = okhor.layoutfile_parse(text)
+    assert parsed.is_some()
+    let cs = parsed ?? okhor.custom_layout_new("none")
+    assert okhor.custom_layout_name(cs) == "TestLayout"
+    assert okhor.custom_layout_key(cs, "a", 0) == "কা"
+    assert okhor.custom_layout_key(cs, "a", 1) == "কি"
+    assert okhor.custom_layout_key(cs, "A", 1) == "কি"
+    assert okhor.custom_layout_key(cs, "b", 0) == "&"
+    assert okhor.custom_layout_key(cs, "c", 0) == "ক"
+    assert okhor.custom_layout_key(cs, ",", 0) == ","
+    assert okhor.custom_layout_key(cs, ";", 1) == "X;"
+    assert okhor.convert_keys_custom(cs, "ab,") == "কা&,"
+    assert okhor.convert_keys_custom(cs, "A") == "কি"
+    assert okhor.convert_keys_custom(cs, ":") == "X;"
+    assert okhor.convert_keys_custom(cs, "!") == "1!"
+    // Editable after parsing.
+    assert okhor.custom_layout_set(mut cs, "a", 0, "ZZ")
+    assert okhor.custom_layout_key(cs, "a", 0) == "ZZ"
+    assert okhor.convert_keys_custom(cs, "a") == "ZZ"
+    assert !okhor.custom_layout_set(mut cs, " ", 0, "ZZ")
+    assert !okhor.custom_layout_set(mut cs, "a", 9, "ZZ")
+    // Non-5 versions and keyless text are rejected.
+    let v4 = okhor.layoutfile_parse("<AvroKeyboardVersion>4</AvroKeyboardVersion><Key_a_Normal>x</Key_a_Normal>")
+    assert v4.is_none()
+    assert okhor.layoutfile_parse("hello world").is_none()
+    assert okhor.layoutfile_parse("").is_none()
+    assert okhor.layoutfile_parse("<Layout><LayoutName>x</LayoutName></Layout>").is_none()
+}
+
+test "custom layout session and altgr feeding" {
+    let text = ""
+    text.push("<AvroKeyboardVersion>5</AvroKeyboardVersion>")
+    text.push("<LayoutName><![CDATA[Mini]]></LayoutName>")
+    text.push("<Key_a_Normal><![CDATA[কা]]></Key_a_Normal>")
+    text.push("<Key_b_Normal><![CDATA[খা]]></Key_b_Normal>")
+    text.push("<Key_b_AltGr><![CDATA[খী]]></Key_b_AltGr>")
+    let cs = okhor.layoutfile_parse(text) ?? okhor.custom_layout_new("none")
+    let s = okhor.session_new_custom(cs)
+    assert okhor.session_layout(s) == "Mini"
+    assert okhor.session_feed(mut s, "a") == "কা"
+    assert okhor.session_feed_altgr(mut s, "b") == "কাখী"
+    assert okhor.session_input(s) == "ab"
+    assert okhor.session_backspace(mut s) == "কা"
+    assert okhor.session_feed(mut s, "b") == "কাখা"
+    okhor.session_set_layout(mut s, "probhat")
+    assert okhor.session_layout(s) == "probhat"
+    // Built-in layout AltGr layer through the session.
+    let p = okhor.session_new_layout("probhat")
+    let got = okhor.session_feed_altgr(mut p, "a")
+    assert got == okhor.layout_key("probhat", "a", 2)
+    assert got != ""
+    // AltGr marks do not leak into phonetic mode.
+    let ph = okhor.session_new()
+    assert okhor.session_feed_altgr(mut ph, "a") == "আ"
+}
+
+test "session candidate commit word backspace and learn" {
+    let s = okhor.session_new()
+    okhor.session_feed(mut s, "dhonno")
+    let cands = okhor.session_candidates(s)
+    let idx: u64 = 99
+    for i in 0..cands.len() {
+        if cands[i] == "ধন্যবাদ" { idx = i }
+    }
+    assert idx != 99
+    assert okhor.session_commit_candidate(mut s, idx) == "ধন্যবাদ"
+    assert okhor.session_input(s) == ""
+    // Default and out-of-range indices commit plainly.
+    let s2 = okhor.session_new()
+    okhor.session_feed(mut s2, "ami")
+    assert okhor.session_commit_candidate(mut s2, 99) == "আমি"
+    // Word backspace drops back to the separator.
+    let s3 = okhor.session_new()
+    okhor.session_feed(mut s3, "ami bangla")
+    assert okhor.session_backspace_word(mut s3) == "আমি "
+    assert okhor.session_input(s3) == "ami "
+    assert okhor.session_backspace_word(mut s3) == ""
+    // Commit-and-learn records the exact pairing.
+    let dict = okhor.userdict_new()
+    let s4 = okhor.session_new()
+    okhor.session_feed(mut s4, "amargram")
+    let committed = okhor.session_commit_learn(mut s4, mut dict, 0)
+    assert committed != ""
+    assert okhor.userdict_count(dict, "amargram", committed) == 1
+    assert okhor.transliterate_user("amargram", dict) == committed
+    // Learned session candidates surface the taught word.
+    let s5 = okhor.session_new()
+    okhor.session_feed(mut s5, "amargram")
+    assert okhor.session_candidates_with(s5, dict)[0] == committed
 }

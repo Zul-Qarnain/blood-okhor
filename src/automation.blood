@@ -32,12 +32,60 @@ fn formed_vowel(base: u64, kar: u64) -> u64 {
 /// sign becomes that kar's independent vowel, the way fixed
 /// layouts let you type আ as অ + া. `form_vowels("অা")` is "আ",
 /// `form_vowels("অে")` is "এ", `form_vowels("অৌ")` is "ঔ".
-/// Other text is unchanged.
+/// Since v0.3.0 a kar at a word start (or a word-start
+/// hasanta+kar) also forms its vowel: `form_vowels("া")` is "আ"
+/// and `form_vowels("্ু")` is "উ"; a doubled hasanta becomes
+/// hasanta+ZWNJ. Other text is unchanged.
+fn kar_independent(cp: u64) -> u64 {
+    // Kar sign -> the independent vowel it belongs to.
+    if cp == 0x09BE { return 0x0986 }
+    if cp == 0x09BF { return 0x0987 }
+    if cp == 0x09C0 { return 0x0988 }
+    if cp == 0x09C1 { return 0x0989 }
+    if cp == 0x09C2 { return 0x098A }
+    if cp == 0x09C3 { return 0x098B }
+    if cp == 0x09C7 { return 0x098F }
+    if cp == 0x09C8 { return 0x0990 }
+    if cp == 0x09CB { return 0x0993 }
+    if cp == 0x09CC { return 0x0994 }
+    if cp == 0x09D7 { return 0x0994 }
+    0
+}
+
+fn at_word_start(points: Vec<u64>, i: u64) -> bool {
+    i == 0 || points[i - 1] == 32 || points[i - 1] == 10
+}
+
+// Additional vowel-forming cases (v0.3.0), matching the
+// reference fixed-layout state machines: a kar sign at a
+// word start stands for its independent vowel (া -> আ),
+// a word-start hasanta+kar (্‌ু typed in that order) forms
+// the vowel too (্ু -> উ), and a doubled hasanta is the
+// explicit-hasanta spelling hasanta+ZWNJ (্্ -> ্‌) used
+// to show a final conjunct mark. Mid-word occurrences are
+// untouched: স্কু keeps its ু, কা keeps its া.
 fn form_vowels_pts(points: Vec<u64>) -> Vec<u64> {
     let out = Vec.new<u64>()
     let i: u64 = 0
     loop {
         if i >= points.len() { break }
+        if points[i] == 0x09CD && i + 1 < points.len() && points[i + 1] == 0x09CD {
+            out.push(0x09CD)
+            out.push(0x200C)
+            i = i + 2
+            continue
+        }
+        if points[i] == 0x09CD && i + 1 < points.len()
+            && at_word_start(points, i) && kar_independent(points[i + 1]) != 0 {
+            out.push(kar_independent(points[i + 1]))
+            i = i + 2
+            continue
+        }
+        if is_bangla_kar_cp(points[i]) && at_word_start(points, i) {
+            out.push(kar_independent(points[i]))
+            i = i + 1
+            continue
+        }
         if i + 1 < points.len() {
             let formed = formed_vowel(points[i], points[i + 1])
             if formed != 0 {

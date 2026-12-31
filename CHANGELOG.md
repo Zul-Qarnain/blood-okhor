@@ -4,6 +4,104 @@ All notable changes to Okhor are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/), semantic
 versioning.
 
+## [0.3.0] — 2026-12-31
+
+Clean-room improvement release built from a static
+architecture comparison of riti, Avro Keyboard and
+OpenBangla Keyboard against Okhor (`docs/REVERSE-ENGINEERING-MAP.md`).
+Additive API, backward compatible (`caps: []` unchanged).
+The 124-case golden corpus (v0.1.1 lock) is byte-identical;
+no golden output changed.
+
+### Added
+
+- Learned user dictionary (`src/userdict.blood`):
+  `userdict_new`, `userdict_learn` (counts; stronger counts
+  win competing outcomes), `userdict_count`,
+  `userdict_forget`, `userdict_len`, `userdict_entries`,
+  `userdict_export`/`userdict_import` (TSV lines, comments
+  and malformed lines skipped, 4096-pair cap).
+- Learned-aware ranking/conversion: `candidates_with`
+  (learned exact picks score 110000 + 10*min(count,50),
+  above every built-in band; learned prefixes 69000 +
+  10*min(count,20); empty dict returns `candidates`
+  exactly), `suggest_with`, `transliterate_user`,
+  `is_in_dictionary_with`, `spell_suggestions_with`
+  (learned near misses first).
+- User autocorrect persistence: `autocorrect_user_entries`,
+  `autocorrect_export`, `autocorrect_import` (`from<TAB>to`
+  lines; space-separated autodict-style lines import too).
+- Avro layout file (v5) import (`src/layoutfile.blood`):
+  original spec-level parser for `Key_<KEY>_<LAYER>`
+  elements (CDATA and XML entities understood, non-5
+  versions and keyless text rejected with None, never a
+  trap) producing an editable `CustomLayout` (188 cells):
+  `custom_layout_new`, `custom_layout_set`,
+  `custom_layout_key`, `custom_layout_name`,
+  `convert_keys_custom`, `convert_keys_custom_altgr`,
+  `convert_keys_custom_normalized`. No layout data from
+  any reference project is embedded.
+- Session additions: `session_commit_candidate` /
+  `session_commit_candidate_with` (commit candidate by
+  index), `session_commit_learn` (commit + record the
+  typed->chosen pair into a UserDict),
+  `session_backspace_word` (delete current word),
+  `session_feed_altgr` (per-key AltGr marks in fixed and
+  custom layouts), `session_new_custom`,
+  `session_candidates_with`.
+- ALL-CAPS handling: autocorrect/user lookups try the
+  whole-word lowercase form (`FACEBOOK` -> ফেসবুক) while
+  the raw scheme keeps phonetic capitals; `candidates`
+  offers an ALL-CAPS token its Bangla letter-name spelling
+  at score 5000 (`USA` -> ইউএসএ).
+
+### Changed (correctness fixes; none affect the golden corpus)
+
+- Suffix junctions in generated and recognised forms:
+  য় inserted between a vowel-final base and a kar-initial
+  suffix (মা + ের = মায়ের), final ৎ->ত and ং->ঙ before
+  suffixes; recognition tries the inverse stem variants
+  and also strips এর. Fixes `is_in_dictionary("মায়ের")`
+  (was false).
+- Compound stem+suffix transliteration: `manushgulo` now
+  transliterates to মানুষগুলো (was মানুশ্গুলো) and tops
+  `candidates` at 95000-index; `shober` -> সবের.
+- Autocorrect-produced words are dictionary roots:
+  `is_in_dictionary("সবের")` is now true (সব comes from
+  the `shob` autocorrect value; new sorted value index).
+- `candidates` is punctuation-aware: leading/trailing
+  meta characters are split, the core ranked, and every
+  candidate re-wrapped (`suggest("ami,")`[0] is আমি, with
+  the comma on all candidates; was inconsistently mixed).
+- Fixed-layout vowel forming at word starts:
+  `form_vowels("া")` is আ, `form_vowels("্ু")` is উ,
+  doubled hasanta becomes hasanta+ZWNJ; mid-word forms
+  (কা, স্কু) unchanged.
+
+### Performance
+
+Same-session A/B against v0.2.0 (e032a04 worktree, Blood
+0.0.27, median ns/iter): transliterate 386632 -> 402232
+(+4.0%), suggest 1730555 -> 1791201 (+3.5%),
+transliterate_raw 808144 -> 801976 (-0.8%), spell
+1286326 -> 1304296 (+1.4%), normalize_typing +3.4%.
+New benches: transliterate_user 390668, candidates_with
+1768779, layoutfile_parse 9276. VPS run-to-run noise is
+±5% (both versions moved by that between runs); the
+convert_word exact-hit path is unchanged in shape.
+
+### Known limitations
+
+- Still no OS IME shell, GUI, or layout editor UI (the
+  editable CustomLayout + session APIs are the engine
+  side); no Unicode<->Bijoy (deferred: needs a verifiable
+  factual mapping rather than a copied table). The
+  embedded dictionary remains 184 roots + 142 autocorrect
+  entries; UserDict teaches missing words per user.
+- Candidate score bands are unchanged from 0.2.0 by
+  design, including transliterate outranking dictionary
+  prefixes mid-typing (see map G5).
+
 ## [0.2.0] — 2026-12-30
 
 Architecture and performance release. Tag `v0.2.0`.

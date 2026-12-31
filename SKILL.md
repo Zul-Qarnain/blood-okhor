@@ -6,8 +6,8 @@ description: Use Okhor, the pure-Blood Bangla input-method logic library (Avro P
 # Okhor
 
 Pure Blood 0.0.27 library, namespace `okhor`, `caps: []` (no
-IO/Env/Stdio). Published 0.2.0: `blood pkg add
-github:Zul-Qarnain/blood-okhor@v0.2.0 --name okhor` or
+IO/Env/Stdio). Published 0.3.0: `blood pkg add
+github:Zul-Qarnain/blood-okhor@v0.3.0 --name okhor` or
 `blood pkg add zul-qarnain/okhor`. MIT, clean-room
 (see `NOTICE`) — never copy code/data from Avro Keyboard or
 OpenBangla Keyboard into this package.
@@ -26,6 +26,9 @@ OpenBangla Keyboard into this package.
 | Reverse phonetic | `okhor.bangla_to_phonetic(s)` | `আমি` -> `ami`, `অক্ষর` -> `okkhor` |
 | Suggestions while typing | `okhor.suggest(input)` (max 8), `okhor.candidates(input)` -> `Vec<(str, u64)>` scored | `suggest("bhalo")` starts `ভালো`; `candidates("bhalo")[0]` is `("ভালো", 90000)` |
 | IME session (key-by-key) | `okhor.session_new()` / `session_new_layout(name)`, `session_feed(mut s, key)`, `session_backspace`, `session_commit`, `session_reset`, `session_set_layout(mut s, name)`, `session_composition(s)`, `session_candidates(s)` | feed `a`,`m`,`i` -> `আ`, `আম`, `আমি` (= `transliterate`) |
+| Learned user dictionary | `okhor.userdict_new()`, `userdict_learn(mut d, typed, bangla)`, `candidates_with(input, d)`, `transliterate_user(s, d)`, `userdict_export(d)` / `userdict_import(text)` | learned exact picks outrank built-ins; empty dict = legacy behaviour |
+| Custom layout files | `okhor.layoutfile_parse(text) -> Option<CustomLayout>`, `convert_keys_custom(cs, keys)`, `session_new_custom(cs)` | Avro v5 format import; no layout data embedded |
+| Session candidate commit | `okhor.session_commit_candidate(mut s, idx)`, `session_commit_learn(mut s, mut d, idx)`, `session_backspace_word(mut s)`, `session_feed_altgr(mut s, key)` | commit chosen candidate; learn the pairing |
 | Grapheme-safe delete | `okhor.drop_last_grapheme(s)`, `okhor.last_grapheme_len(s)` | `drop_last_grapheme("কর্ম")` -> `ক` |
 | Spell help | `okhor.spell_suggestions(word)`, `okhor.is_in_dictionary(word)`, `okhor.dictionary_words()` | 184-word original list; `is_in_dictionary` also accepts root+suffix forms (বাড়িতে, মানুষগুলো) |
 | Digits | `okhor.to_bangla_digits(s)` / `okhor.to_ascii_digits(s)` | `2026` <-> `২০২৬` |

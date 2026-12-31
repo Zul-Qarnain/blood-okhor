@@ -1,7 +1,7 @@
 namespace okhor
 
-// Incremental IME session API (v0.2.0) and Bangla grapheme
-// helpers.
+// Incremental IME session API (v0.2.0; extended v0.3.0) and
+// Bangla grapheme helpers.
 //
 // A Session accumulates raw keystrokes and recomputes the
 // composition from them, which is what a keyboard shell
@@ -15,9 +15,21 @@ namespace okhor
 //
 // Modes: layout "phonetic" (the default) composes with
 // `transliterate`; any fixed-layout name ("probhat", ...)
-// composes with `convert_keys_normalized`. Typing a whole
+// composes with `convert_keys_normalized`; a parsed layout
+// file (session_new_custom, v0.3.0) composes with
+// `convert_keys_custom_normalized`. Typing a whole
 // phonetic string key by key therefore equals
 // `transliterate(whole)` at every prefix (tested).
+//
+// v0.3.0 additions, mirroring the reference IMEs' session
+// surface: commit a chosen candidate by index
+// (session_commit_candidate, like riti's
+// candidate_committed), word-wise backspace
+// (session_backspace_word, the Ctrl+Backspace behaviour),
+// per-key AltGr marks for fixed/custom layouts
+// (session_feed_altgr; ignored in phonetic mode), and
+// commit-and-learn (session_commit_learn) which records
+// the typed->chosen pair into a UserDict.
 
 fn is_combining_cp(cp: u64) -> bool {
     is_bangla_kar_cp(cp) || cp == 0x0981 || cp == 0x0982
@@ -89,35 +101,55 @@ pub fn drop_last_grapheme(s: str) -> str {
 }
 
 /// One incremental IME session: raw keystrokes plus the
-/// active mode ("phonetic" or a fixed-layout name). Create
-/// with `session_new` / `session_new_layout`, drive with
-/// `session_feed`, `session_backspace`, `session_commit`,
+/// active mode ("phonetic", a built-in fixed-layout name,
+/// or a custom layout's name) and per-key AltGr marks.
+/// Create with `session_new` / `session_new_layout` /
+/// `session_new_custom`, drive with `session_feed` /
+/// `session_feed_altgr`, `session_backspace` /
+/// `session_backspace_word`, `session_commit` /
+/// `session_commit_candidate` / `session_commit_learn`,
 /// `session_reset`.
 pub struct Session {
     input: str
     layout: str
+    cells: Vec<str>
+    marks: str
 }
 
 /// A new session in Avro Phonetic mode.
 pub fn session_new() -> Session {
-    Session { input: "", layout: "phonetic" }
+    Session { input: "", layout: "phonetic", cells: Vec.new<str>(), marks: "" }
 }
 
 /// A new session in a fixed layout ("probhat", "national",
 /// "munir-optima", "avro-easy", "bornona"). Unknown names
 /// pass input through unchanged, like `convert_keys`.
 pub fn session_new_layout(layout: str) -> Session {
-    Session { input: "", layout: layout.clone() }
+    Session { input: "", layout: layout.clone(), cells: Vec.new<str>(), marks: "" }
+}
+
+/// A new session in a custom layout parsed from a layout
+/// file (`layoutfile_parse`) or built by hand
+/// (`custom_layout_new` + `custom_layout_set`).
+pub fn session_new_custom(cs: CustomLayout) -> Session {
+    let cells = Vec.new<str>()
+    for i in 0..cs.cells.len() {
+        cells.push(cs.cells[i].clone())
+    }
+    Session { input: "", layout: cs.name.clone(), cells: cells, marks: "" }
 }
 
 /// Switch mode: "phonetic" for Avro Phonetic, else a fixed
-/// layout name. The raw input is kept (recomposed in the
-/// new mode); use `session_reset` to clear it.
+/// layout name (a custom layout is dropped). The raw input
+/// is kept (recomposed in the new mode); use
+/// `session_reset` to clear it.
 pub fn session_set_layout(mut s: Session, layout: str) {
     s.layout = layout.clone()
+    s.cells = Vec.new<str>()
 }
 
-/// The active mode name ("phonetic" or a layout name).
+/// The active mode name ("phonetic", a layout name, or a
+/// custom layout's name).
 pub fn session_layout(s: Session) -> str {
     s.layout.clone()
 }
@@ -127,18 +159,98 @@ pub fn session_input(s: Session) -> str {
     s.input.clone()
 }
 
+fn marks_str(key: str, flag: str) -> str {
+    let out = ""
+    let n = cps(key).len()
+    for i in 0..n {
+        let _ = i
+        out.push(flag)
+    }
+    out
+}
+
+fn marks_truncate(s: Session) -> str {
+    let n = cps(s.input).len()
+    if s.marks.len() > n {
+        return s.marks[0..n].clone()
+    }
+    s.marks.clone()
+}
+
+fn session_is_custom(s: Session) -> bool {
+    s.cells.len() == 188
+}
+
+// Fixed/custom composition honouring per-key AltGr marks.
+// With no marks set this is exactly convert_keys /
+// convert_keys_custom, so legacy behaviour is unchanged;
+// the caller applies normalize_typing.
+fn session_fixed_raw(s: Session) -> str {
+    if !session_is_custom(s) && layout_index(s.layout) == 99 {
+        return s.input.clone()
+    }
+    let out = ""
+    let i: u64 = 0
+    let ci: u64 = 0
+    while i < s.input.len() {
+        let b = s.input.byte(i)
+        if b >= 128 {
+            let n: u64 = if b >= 240 { 4 } else if b >= 224 { 3 } else if b >= 192 { 2 } else { 1 }
+            let end = if i + n <= s.input.len() { i + n } else { s.input.len() }
+            out.push(s.input[i..end])
+            i = end
+            ci = ci + 1
+            continue
+        }
+        let altgr = ci < s.marks.len() && s.marks.byte(ci) == 49
+        ci = ci + 1
+        let ks = keystroke(b)
+        if ks.0 == 99 {
+            out.push(s.input[i..i + 1])
+            i = i + 1
+            continue
+        }
+        let layer: u64 = if altgr {
+            if ks.1 { 3 } else { 2 }
+        } else if ks.1 { 1 } else { 0 }
+        let plain: u64 = if ks.1 { 1 } else { 0 }
+        let val0 = if session_is_custom(s) {
+            s.cells[layer * 47 + ks.0].clone()
+        } else {
+            layout_table_idx(layout_index(s.layout), layer, ks.0)
+        }
+        let val = if val0 == "" && altgr {
+            if session_is_custom(s) {
+                s.cells[plain * 47 + ks.0].clone()
+            } else {
+                layout_table_idx(layout_index(s.layout), plain, ks.0)
+            }
+        } else { val0 }
+        if val == "" {
+            out.push(s.input[i..i + 1])
+        } else {
+            out.push(val)
+        }
+        i = i + 1
+    }
+    out
+}
+
 /// The current Bangla composition of the raw input:
 /// `transliterate` in phonetic mode,
-/// `convert_keys_normalized` in a fixed layout.
+/// `convert_keys_normalized` / `convert_keys_custom_normalized`
+/// (with any AltGr marks) in a fixed/custom layout.
 pub fn session_composition(s: Session) -> str {
-    if s.layout == "phonetic" {
+    if s.layout == "phonetic" && !session_is_custom(s) {
         transliterate(s.input)
     } else {
-        convert_keys_normalized(s.layout, s.input)
+        normalize_typing(session_fixed_raw(s))
     }
 }
 
-fn last_word(s: str) -> str {
+// Byte index just after the last space/newline in `s`
+// (0 when there is none): where the current word starts.
+fn last_word_start(s: str) -> u64 {
     let bytes: [u8] = s
     let at: u64 = 0
     for i in 0..bytes.len() {
@@ -146,24 +258,30 @@ fn last_word(s: str) -> str {
             at = i + 1
         }
     }
+    at
+}
+
+fn last_word(s: str) -> str {
+    let at = last_word_start(s)
     s[at..s.len()].clone()
 }
 
 /// Ranked candidates for the word being typed: in phonetic
 /// mode the texts of `candidates(last_word)`, highest first;
-/// in a fixed layout the spell suggestions for the last
-/// composed Bangla word.
+/// in a fixed/custom layout the spell suggestions for the
+/// last composed Bangla word.
 pub fn session_candidates(s: Session) -> Vec<str> {
-    if s.layout == "phonetic" {
-        let ranked = candidates(last_word(s.input))
-        let out = Vec.new<str>()
-        for i in 0..ranked.len() {
-            if out.len() >= 8 { break }
-            out.push(ranked[i].0.clone())
-        }
-        out
+    session_candidates_with(s, userdict_new())
+}
+
+/// Like `session_candidates`, but learned pairs from
+/// `dict` participate (see `candidates_with` /
+/// `spell_suggestions_with`).
+pub fn session_candidates_with(s: Session, dict: UserDict) -> Vec<str> {
+    if s.layout == "phonetic" && !session_is_custom(s) {
+        suggest_with(last_word(s.input), dict)
     } else {
-        spell_suggestions(last_word(session_composition(s)))
+        spell_suggestions_with(last_word(session_composition(s)), dict)
     }
 }
 
@@ -171,6 +289,16 @@ pub fn session_candidates(s: Session) -> Vec<str> {
 /// and return the new composition.
 pub fn session_feed(mut s: Session, key: str) -> str {
     s.input.push(key)
+    s.marks.push(marks_str(key, "0"))
+    session_composition(s)
+}
+
+/// Feed one key held with AltGr (fixed/custom layouts use
+/// the key's AltGr layer; phonetic mode feeds the key
+/// normally). Returns the new composition.
+pub fn session_feed_altgr(mut s: Session, key: str) -> str {
+    s.input.push(key)
+    s.marks.push(marks_str(key, "1"))
     session_composition(s)
 }
 
@@ -180,6 +308,21 @@ pub fn session_feed(mut s: Session, key: str) -> str {
 /// whole conjunct/kar cluster, never half of one.
 pub fn session_backspace(mut s: Session) -> str {
     s.input = drop_last_grapheme(s.input)
+    s.marks = marks_truncate(s)
+    session_composition(s)
+}
+
+/// Delete the whole word being typed (everything back to
+/// the last space/newline) and return the new composition
+/// — the Ctrl+Backspace behaviour of the reference IMEs.
+pub fn session_backspace_word(mut s: Session) -> str {
+    let end: u64 = s.input.len()
+    while end > 0 && (s.input.byte(end - 1) == 32 || s.input.byte(end - 1) == 10) {
+        end = end - 1
+    }
+    let at = last_word_start(s.input[0..end])
+    s.input = s.input[0..at].clone()
+    s.marks = marks_truncate(s)
     session_composition(s)
 }
 
@@ -188,10 +331,57 @@ pub fn session_backspace(mut s: Session) -> str {
 pub fn session_commit(mut s: Session) -> str {
     let text = session_composition(s)
     s.input = ""
+    s.marks = ""
     text
+}
+
+/// Commit candidate `index` for the word being typed: the
+/// composition up to the current word, plus that candidate,
+/// replacing the raw transliteration of the word (the
+/// candidate_committed behaviour of the reference IMEs).
+/// An out-of-range index commits the plain composition.
+/// Clears the session input.
+pub fn session_commit_candidate(mut s: Session, index: u64) -> str {
+    session_commit_candidate_with(mut s, index, userdict_new())
+}
+
+/// Like `session_commit_candidate`, with learned pairs
+/// from `dict` participating in the candidate list.
+pub fn session_commit_candidate_with(mut s: Session, index: u64, dict: UserDict) -> str {
+    let comp = session_composition(s)
+    let cands = session_candidates_with(s, dict)
+    let out = comp.clone()
+    if index < cands.len() {
+        let start = last_word_start(comp)
+        out = comp[0..start].clone()
+        out.push(cands[index].clone())
+    }
+    s.input = ""
+    s.marks = ""
+    out
+}
+
+/// Commit candidate `index` and learn the pairing: the
+/// raw typed word and the chosen Bangla candidate are
+/// recorded into `dict` (see `userdict_learn`), so the
+/// next identical word prefers it. Returns the committed
+/// text and clears the session input.
+pub fn session_commit_learn(mut s: Session, mut dict: UserDict, index: u64) -> str {
+    let typed = last_word(s.input)
+    let cands = session_candidates_with(s, dict)
+    let chosen = if index < cands.len() {
+        cands[index].clone()
+    } else {
+        last_word(session_composition(s))
+    }
+    if typed != "" && chosen != "" {
+        userdict_learn(mut dict, typed, chosen)
+    }
+    session_commit_candidate_with(mut s, index, dict)
 }
 
 /// Clear the raw input, keeping the mode.
 pub fn session_reset(mut s: Session) {
     s.input = ""
+    s.marks = ""
 }
