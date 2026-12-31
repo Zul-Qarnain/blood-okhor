@@ -111,17 +111,13 @@ git diff --exit-code -- src/data data  # generator idempotence
 - Verify in a separate consumer package importing `okhor`
   by path for any API-signature change.
 
-## Commit identity
+## Commits
 
-Commits, when made, use exactly:
-
-```
-Mohammad Shihab Hossain <68942280+Zul-Qarnain@users.noreply.github.com>
-```
-
-as both author and committer (`git config user.name` /
-`user.email` set locally in this repo). Never use a personal
-Gmail address.
+Use your own git identity (`git config user.name` /
+`user.email`). Contributions come in as pull requests from
+your fork; the maintainer reviews and merges them. AI
+agents are welcome — please run the verify steps above
+before opening a PR.
 
 ## Reporting bugs
 

@@ -43,9 +43,9 @@ golden lock — don't rename). Benches:
   external deps); demo/probe assert silently by design.
 - Behaviour changes need a golden A/B + bench compare
   and a CHANGELOG entry listing every output change.
-- Commits: author/committer exactly
-  `Mohammad Shihab Hossain <68942280+Zul-Qarnain@users.noreply.github.com>`.
-  No remote; push nothing unless Shihab orders it.
+- Contributions welcome: fork the repo, use your own git
+  identity, and open a pull request. AI agents are welcome
+  too — follow the verify steps above before opening a PR.
 
 ## Version touchpoints (bump together)
 
