@@ -1,0 +1,85 @@
+/// Tests for the ranker layer (`src/ranker/ranker.blood`):
+/// ranked `candidates`/`suggest` bands and scores,
+/// meta-aware candidate handling, and spell-check over the
+/// original roots and the full dictionary.
+namespace okhor.tests
+
+test "suggestions" {
+    let s1 = okhor.suggest("bhalo")
+    assert s1.len() >= 2
+    assert s1[0] == "ভালো"
+    assert s1.contains("ভালোবাসা")
+    let s2 = okhor.suggest("dhonno")
+    assert s2.contains("ধন্যবাদ")
+    let s3 = okhor.suggest("facebook")
+    assert s3[0] == "ফেসবুক"
+    assert okhor.suggest("").len() == 0
+    assert okhor.suggest("ami").contains("আমি")
+}
+
+test "dictionary and spell" {
+    assert okhor.is_in_dictionary("বাংলা")
+    assert okhor.is_in_dictionary("অক্ষর")
+    assert !okhor.is_in_dictionary("বাংল")
+    assert okhor.dictionary_words().len() >= 150
+    let fixes = okhor.spell_suggestions("বাংল")
+    assert fixes.len() >= 1
+    assert fixes[0] == "বাংলা"
+    assert okhor.spell_suggestions("বাংলা").len() == 0
+}
+
+test "candidates ranked scores" {
+    let c = okhor.candidates("bhalo")
+    assert c.len() >= 2
+    assert c[0].0 == "ভালো"
+    assert c[0].1 == 90000
+    assert c[0].1 > c[1].1
+    for i in 1..c.len() {
+        assert c[i - 1].1 >= c[i].1
+    }
+    let f = okhor.candidates("facebook")
+    assert f[0].0 == "ফেসবুক"
+    assert f[0].1 == 100000
+    assert okhor.candidates("").len() == 0
+    assert okhor.suggest("bhalo")[0] == "ভালো"
+    assert okhor.suggest("dhonno").contains("ধন্যবাদ")
+}
+
+test "meta-aware candidates and case handling" {
+    assert okhor.suggest("ami,")[0] == "আমি,"
+    let c = okhor.candidates("ami,")
+    for i in 0..c.len() {
+        assert c[i].0.ends_with(",")
+    }
+    assert okhor.suggest("(ami)")[0] == "(আমি)"
+    assert okhor.candidates("ami.")[0].0 == okhor.transliterate("ami.")
+    assert okhor.transliterate("FACEBOOK") == "ফেসবুক"
+    assert okhor.transliterate("AMRA") == "আমরা"
+    assert okhor.candidates("USA").len() >= 2
+    let usa = okhor.candidates("USA")
+    let found = false
+    for i in 0..usa.len() {
+        if usa[i].0 == "ইউএসএ" { found = true }
+    }
+    assert found
+    // Phonetic capitals keep their scheme meaning.
+    assert okhor.transliterate("Taka") == "টাকা"
+    assert okhor.transliterate_raw("USA") == "ঊশা"
+}
+
+test "full dictionary ranking and spell" {
+    // Common word ranks first ("ami" stays আমি, not আমই).
+    assert okhor.suggest("ami")[0] == "আমি"
+    assert okhor.candidates("ami")[0].0 == "আমি"
+    // Exact reverse-phonetic dictionary spelling beats the
+    // scheme guess (which drops the inherent vowel's ো):
+    // সোনা (tier 6), not সনা -- the raw scheme alone gives সনা.
+    assert okhor.suggest("sona")[0] == "সোনা"
+    assert okhor.candidates("sona")[0].1 >= 93000
+    // Spell search reaches non-original dictionary words.
+    let fixes = okhor.spell_suggestions("অভিধন")
+    assert fixes.contains("অভিধান")
+    assert okhor.spell_suggestions("অভিধান").len() == 0
+    // The raw scheme is unchanged by the bigger dictionary.
+    assert okhor.transliterate_raw("sona") == "সনা"
+}

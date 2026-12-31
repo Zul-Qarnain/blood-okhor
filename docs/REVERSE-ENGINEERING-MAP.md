@@ -209,14 +209,14 @@ previous-user-data retention.
 ### 2.4 Okhor v0.2.0 (subject)
 
 ```
-src/okhor.blood        first-byte phonetic tokenizer + state machine; word autocorrect
-src/dictionary.blood   184 roots/142 autocorrect, generated sorted indexes (WORD_SORTED,
+src/scheme/okhor.blood        first-byte phonetic tokenizer + state machine; word autocorrect
+src/lexicon/lexicon.blood   184 roots/142 autocorrect, generated sorted indexes (WORD_SORTED,
                        AUTO_SORTED, WORD_REV/WORD_REV_SORTED, WORD_WEIGHT tiers,
                        CP-length tables), candidates() score bands, spell_suggestions
-src/layouts.blood      5 fixed layouts as 47-key × 4-layer const tables; convert_keys*
-src/automation.blood   post-hoc codepoint passes: reph→kar-join→vowel-form→chandra
-src/reverse.blood      Bangla→Latin reverse phonetic (feeds WORD_REV)
-src/session.blood      incremental Session{input, layout}; composition recomputed per key;
+src/layouts/layouts.blood      5 fixed layouts as 47-key × 4-layer const tables; convert_keys*
+src/scheme/automation.blood   post-hoc codepoint passes: reph→kar-join→vowel-form→chandra
+src/scheme/reverse.blood      Bangla→Latin reverse phonetic (feeds WORD_REV)
+src/session/session.blood      incremental Session{input, layout}; composition recomputed per key;
                        candidates(commit-time only via spell/transliterate); grapheme helpers
 ```
 Pure functions, no globals, `caps: []`. Benchmarked 2.3–6× faster than
@@ -416,7 +416,7 @@ per-bucket hash sets — comparable); speed on its own bench suite.
 ## 6. Improvement plan
 
 ### v0.3.0 (this run, clean-room, additive, backward compatible)
-1. **UserDict learning API** (`src/userdict.blood`): learn/count/
+1. **UserDict learning API** (`src/lexicon/userdict.blood`): learn/count/
    forget/entries, text export/import (TSV lines), `candidates_with`/
    `suggest_with` (learned exact > all built-ins; learned prefix band),
    `transliterate_user`, `is_in_dictionary_with`,
@@ -429,7 +429,7 @@ per-bucket hash sets — comparable); speed on its own bench suite.
 3. **Meta-aware candidates** (G8) and **case handling** (G9:
    all-lowercase lookup + all-caps letter-name candidate).
 4. **Fixed-automation word-start vowel forming** + double-hasanta (G7).
-5. **Avro v5 layout import** (`src/layoutfile.blood`): original
+5. **Avro v5 layout import** (`src/layouts/layoutfile.blood`): original
    parser → `CustomLayout` (188 cells), `convert_keys_custom*`,
    session custom mode, AltGr feeding (G6/G10).
 6. **Autocorrect export/import** for user rules (text lines),

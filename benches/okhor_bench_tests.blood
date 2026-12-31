@@ -1,11 +1,13 @@
+/// Benchmarks for Okhor. Run from the package root:
+/// `blood bench benches/okhor_bench_tests.blood --save v050-pre`
+/// then, after a change, re-run with `--compare v050-pre`.
+/// Each bench_* repeats its workload inside one step until the
+/// harness's step budget ends, so a "step" is one full call on
+/// a fixed paragraph-sized input (or the fixed call count in
+/// the bench body for the small-input benches).
 namespace okhor.benches
 
-// Benchmarks for Okhor (run: `blood bench benches/okhor_bench.blood (from the benches/ package dir)`, or
-// `blood bench --save v020` / `--compare v011`). Each bench_* repeats
-// its workload inside one step until the harness's step budget ends,
-// so a "step" is one full call on a fixed paragraph-sized input.
-
-fn paragraph() -> str {
+priv fn paragraph() -> str {
     let s = ""
     for i in 0..200 {
         s.push("ami bangla bhalobashi kemon acho shubho shokal dhonnobad ")
@@ -13,7 +15,7 @@ fn paragraph() -> str {
     s
 }
 
-fn bangla_paragraph() -> str {
+priv fn bangla_paragraph() -> str {
     let s = ""
     for i in 0..200 {
         s.push("আমি বাংলা ভালোবাসি কেমন আছো শুভ সকাল ধন্যবাদ ")

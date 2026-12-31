@@ -1,54 +1,54 @@
+/// Bijoy (2000) legacy encoding <-> Bangla Unicode conversion,
+/// original Okhor Blood code built around the conversion DATA
+/// table reused under MIT from OpenBangla/poriborton
+/// (src/data/bijoy_data.blood; see NOTICE for the exact reuse).
+///
+/// Bijoy is an ANSI-era single-byte encoding still found in
+/// legacy Bangla documents: each Bangla cluster (consonant or
+/// conjunct) maps to one to three legacy bytes, front-facing
+/// kar signs (ি ে ৈ) are written BEFORE their consonant,
+/// reph is a trailing byte (©), য-ফলা is a trailing byte (¨),
+/// and a dangling hasanta is `&`. Text here uses the Unicode
+/// codepoints of those legacy bytes (mostly U+0080..U+00FF),
+/// the same representation poriborton uses in Rust strings.
+///
+/// Forward (`unicode_to_bijoy`) case handling mirrors the
+/// reference table's semantics: the গু/শু/হু/হৃ single-byte
+/// specials, the স্তু-type ‘ (U+2018) special after a
+/// ত-final conjunct, front-⩽/>⩽ kar glyph choice by
+/// front-facing context, and u/uu/rri kar glyph variants by
+/// the preceding cluster shape.
+///
+/// Reverse (`bijoy_to_unicode`) is an original parser: it
+/// reads front-kar bytes, longest-matches cluster bytes in
+/// the reversed table, then applies back-kar / য-ফলা / reph /
+/// hasanta suffix bytes to the pending syllable. Known limits
+/// (documented, also in README):
+///   * ZWJ/ZWNJ are dropped (র‍্য and স্প্‌ল come back
+///     without the joiner; the & + following-cluster case
+///     re-inserts ZWNJ after the hasanta).
+///   * ASCII digits map back to Bangla digits and `|` / `\`
+///     to । / ॥ (in true Bijoy text those bytes mean the
+///     Bangla signs; a literal ASCII digit/pipe in the source
+///     is indistinguishable and converts the Bangla way).
+///   * ত-final conjunct + ু cases other than the স্তু/ন্তু
+///     specials (forward emits a bare ‘ and loses the
+///     cluster) cannot be reversed; forward output for those
+///     matches the reference implementation's loss.
+///   * Clusters absent from the 260-entry table are dropped
+///     by `unicode_to_bijoy` (reference behaviour) and are not
+///     recognised by `bijoy_to_unicode`.
 namespace okhor
 
-// Bijoy (2000) legacy encoding <-> Bangla Unicode conversion,
-// original Okhor Blood code built around the conversion DATA
-// table reused under MIT from OpenBangla/poriborton
-// (src/bijoy_data.blood; see NOTICE for the exact reuse).
-//
-// Bijoy is an ANSI-era single-byte encoding still found in
-// legacy Bangla documents: each Bangla cluster (consonant or
-// conjunct) maps to one to three legacy bytes, front-facing
-// kar signs (ি ে ৈ) are written BEFORE their consonant,
-// reph is a trailing byte (©), য-ফলা is a trailing byte (¨),
-// and a dangling hasanta is `&`. Text here uses the Unicode
-// codepoints of those legacy bytes (mostly U+0080..U+00FF),
-// the same representation poriborton uses in Rust strings.
-//
-// Forward (`unicode_to_bijoy`) case handling mirrors the
-// reference table's semantics: the গু/শু/হু/হৃ single-byte
-// specials, the স্তু-type ‘ (U+2018) special after a
-// ত-final conjunct, front-⩽/>⩽ kar glyph choice by
-// front-facing context, and u/uu/rri kar glyph variants by
-// the preceding cluster shape.
-//
-// Reverse (`bijoy_to_unicode`) is an original parser: it
-// reads front-kar bytes, longest-matches cluster bytes in
-// the reversed table, then applies back-kar / য-ফলা / reph /
-// hasanta suffix bytes to the pending syllable. Known limits
-// (documented, also in README):
-//   * ZWJ/ZWNJ are dropped (র‍্য and স্প্‌ল come back
-//     without the joiner; the & + following-cluster case
-//     re-inserts ZWNJ after the hasanta).
-//   * ASCII digits map back to Bangla digits and `|` / `\`
-//     to । / ॥ (in true Bijoy text those bytes mean the
-//     Bangla signs; a literal ASCII digit/pipe in the source
-//     is indistinguishable and converts the Bangla way).
-//   * ত-final conjunct + ু cases other than the স্তু/ন্তু
-//     specials (forward emits a bare ‘ and loses the
-//     cluster) cannot be reversed; forward output for those
-//     matches the reference implementation's loss.
-//   * Clusters absent from the 260-entry table are dropped
-//     by `unicode_to_bijoy` (reference behaviour) and are not
-//     recognised by `bijoy_to_unicode`.
 
 // ---- shared helpers ----
 
-fn bijoy_is_cons(cp: u64) -> bool {
+priv fn bijoy_is_cons(cp: u64) -> bool {
     // B_K..=B_H range used by the front-facing rule.
     cp >= 0x0995 && cp <= 0x09B9
 }
 
-fn bijoy_is_vowel_or_kar(cp: u64) -> bool {
+priv fn bijoy_is_vowel_or_kar(cp: u64) -> bool {
     (cp >= 0x0985 && cp <= 0x0994) || (cp >= 0x09BE && cp <= 0x09CC)
 }
 
@@ -56,7 +56,7 @@ fn bijoy_is_vowel_or_kar(cp: u64) -> bool {
 // utility rule: scanning back from the kar, a consonant
 // cluster with no earlier vowel/kar and no second loose
 // consonant faces the front.
-fn bijoy_front_facing(points: Vec<u64>, upto: u64) -> bool {
+priv fn bijoy_front_facing(points: Vec<u64>, upto: u64) -> bool {
     if upto == 0 { return true }
     let enc_hasanta = false
     let enc_cons = false
@@ -80,12 +80,12 @@ fn bijoy_front_facing(points: Vec<u64>, upto: u64) -> bool {
     true
 }
 
-fn bijoy_last_str(buf: Vec<u64>, n: u64) -> str {
+priv fn bijoy_last_str(buf: Vec<u64>, n: u64) -> str {
     if buf.len() < n { return "" }
     str_of(buf, buf.len() - n, buf.len())
 }
 
-fn bijoy_base_line_right(cp: u64) -> bool {
+priv fn bijoy_base_line_right(cp: u64) -> bool {
     cp == 0x0996 || cp == 0x0997 || cp == 0x0998 || cp == 0x09A8
         || cp == 0x09A3 || cp == 0x09A5 || cp == 0x09A6 || cp == 0x09A7
         || cp == 0x09AA || cp == 0x09AC || cp == 0x09AE || cp == 0x09AF
@@ -93,19 +93,19 @@ fn bijoy_base_line_right(cp: u64) -> bool {
         || cp == 0x09B8 || cp == 0x09B9 || cp == 0x09DF
 }
 
-fn bijoy_special_r_fola(s: str) -> bool {
+priv fn bijoy_special_r_fola(s: str) -> bool {
     s == "শ্র" || s == "দ্র" || s == "গ্র" || s == "ত্র" || s == "জ্র"
         || s == "থ্র" || s == "ধ্র" || s == "প্র" || s == "ব্র"
         || s == "ভ্র" || s == "ম্র" || s == "স্র" || s == "ন্দ্র"
         || s == "ম্প্র" || s == "ষ্প্র" || s == "স্প্র"
 }
 
-fn bijoy_special_l(s: str) -> bool {
+priv fn bijoy_special_l(s: str) -> bool {
     s == "গ্ল" || s == "প্ল" || s == "ব্ল" || s == "শ্ল" || s == "স্ল"
 }
 
 // ু-kar glyph by preceding cluster shape (output byte).
-fn bijoy_u_kar(buf: Vec<u64>) -> u64 {
+priv fn bijoy_u_kar(buf: Vec<u64>) -> u64 {
     if buf.len() == 1 && buf[0] == 0x09B0 { return 0x201C }
     if buf.len() == 0 { return 0x7A }
     let last1 = buf[buf.len() - 1]
@@ -137,7 +137,7 @@ fn bijoy_u_kar(buf: Vec<u64>) -> u64 {
 }
 
 // ূ-kar glyph by preceding cluster shape.
-fn bijoy_uu_kar(buf: Vec<u64>) -> u64 {
+priv fn bijoy_uu_kar(buf: Vec<u64>) -> u64 {
     if buf.len() == 1 && buf[0] == 0x09B0 { return 0x0192 }
     if buf.len() == 0 { return 0x201A }
     let last1 = buf[buf.len() - 1]
@@ -164,13 +164,13 @@ fn bijoy_uu_kar(buf: Vec<u64>) -> u64 {
 }
 
 // ৃ-kar glyph by preceding cluster shape.
-fn bijoy_rri_kar(buf: Vec<u64>) -> u64 {
+priv fn bijoy_rri_kar(buf: Vec<u64>) -> u64 {
     if buf.len() == 0 { return 0x2026 }
     if bijoy_base_line_right(buf[buf.len() - 1]) { return 0x201E }
     0x2026
 }
 
-fn bijoy_map_lookup(key: str) -> Option<str> {
+priv fn bijoy_map_lookup(key: str) -> Option<str> {
     let lo: u64 = 0
     let hi: u64 = BIJOY_MAP.len()
     while lo < hi {
@@ -187,7 +187,7 @@ fn bijoy_map_lookup(key: str) -> Option<str> {
     .None
 }
 
-fn bijoy_map_rev_lookup(key: str) -> Option<str> {
+priv fn bijoy_map_rev_lookup(key: str) -> Option<str> {
     let lo: u64 = 0
     let hi: u64 = BIJOY_MAP_REV.len()
     while lo < hi {
@@ -210,7 +210,7 @@ fn bijoy_map_rev_lookup(key: str) -> Option<str> {
 // in the table (unknown clusters append nothing, matching
 // the reference); then appends ¨ (য-ফলা), © (reph), &
 // (hasanta) in that order.
-fn bijoy_flush(mut buf: Vec<u64>, mut out: Vec<u64>) {
+priv fn bijoy_flush(mut buf: Vec<u64>, mut out: Vec<u64>) {
     let reph = false
     let zfola = false
     let hasanta = false
@@ -373,7 +373,7 @@ priv fn bijoy_rev_flush(front: u64, cluster: str, back: u64, zfola: bool, reph: 
     out
 }
 
-fn bijoy_back_kar(cp: u64) -> u64 {
+priv fn bijoy_back_kar(cp: u64) -> u64 {
     if cp == 0x76 { return 0x09BE }
     if cp == 0x78 { return 0x09C0 }
     if cp == 0x7A || cp == 0x79 || cp == 0x2013 || cp == 0x201C {
@@ -385,15 +385,15 @@ fn bijoy_back_kar(cp: u64) -> u64 {
     0
 }
 
-fn bijoy_is_back_kar(cp: u64) -> bool {
+priv fn bijoy_is_back_kar(cp: u64) -> bool {
     bijoy_back_kar(cp) != 0
 }
 
-fn bijoy_is_front_kar(cp: u64) -> bool {
+priv fn bijoy_is_front_kar(cp: u64) -> bool {
     cp == 0x77 || cp == 0x2020 || cp == 0x2021 || cp == 0x02C6 || cp == 0x2030
 }
 
-fn bijoy_starts_cluster(points: Vec<u64>, i: u64) -> bool {
+priv fn bijoy_starts_cluster(points: Vec<u64>, i: u64) -> bool {
     if i >= points.len() { return false }
     let cp = points[i]
     if bijoy_is_front_kar(cp) || bijoy_is_back_kar(cp) { return false }

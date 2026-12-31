@@ -1,48 +1,48 @@
+/// Okhor core: Avro Phonetic transliteration (English -> Bangla Unicode).
+///
+/// This is an original, clean-room implementation of the documented
+/// Avro Phonetic scheme (the typing scheme published by OmicronLab
+/// and used by Avro Keyboard and OpenBangla Keyboard). No source
+/// code or dictionary data was copied from either project; see
+/// NOTICE. The scheme, as documented:
+///
+///   Vowels (independent / kar, context decides):
+///     o অ (inherent after a consonant), a আ/া, i ই/ি, I/ee ঈ/ী,
+///     u/oo উ/ু, U ঊ/ূ, rri ঋ/ৃ, e এ/ে, OI ঐ/ৈ, O ও/ো, OU ঔ/ৌ
+///   Consonants:
+///     k ক, kh খ, g গ, gh ঘ, Ng ঙ, c চ, ch ছ, chh ছ, j জ, jh ঝ,
+///     NG/nj ঞ, T ট, Th ঠ, D ড, Dh ঢ, N ণ, t ত, th থ, d দ, dh ধ,
+///     n ন, p প, ph/f ফ, b ব, bh/v ভ, m ম, z য, r র, l ল, sh/S শ,
+///     Sh ষ, s স, h হ, R ড়, Rh ঢ়, y/Y য়, J জ়, ng ং, : ঃ, ^ ঁ,
+///     t`` ৎ, $ ৳, . । (দাঁড়ি), ,, হসন্ত (্)
+///   Adjacent consonants form conjuncts automatically (kkh ক্ষ,
+///   gg জ্ঞ, str স্ত্র, kormo কর্ম with reph, kr ক্র with র-ফলা).
+///   Consonant + y is য-ফলা (bybohar ব্যবহার), consonant + w is
+///   ব-ফলা (bishwo বিশ্ব), Z forces য-ফলা anywhere.
+///   Backtick escapes: before a vowel it forces the independent
+///   form (ek`i একই), after a vowel it forces the kar (a` া),
+///   between consonants it breaks a conjunct (ag`lano আগলানো),
+///   and .` / :` give a literal dot / colon.
+///   Digits 0-9 become Bangla digits ০-৯.
+///
+/// Okhor conveniences beyond the documented scheme (documented in
+/// README): sentence-initial capitals that Avro leaves unassigned
+/// map like their lowercase (Ami আমি, Bangla বাংলা, Emon এমন),
+/// aa is আ/া, and a word-final o after a simple consonant is ো
+/// (bhalo ভালো, acho আছো) while after a conjunct it stays
+/// inherent (kormo কর্ম, onggo অঙ্গ). Words whose spelling the
+/// scheme alone cannot produce (dhonnobad ধন্যবাদ, krishno কৃষ্ণ)
+/// are fixed by the small original autocorrect table in
+/// dictionary.blood, exactly the role Avro's dictionary plays;
+/// transliterate_raw exposes the scheme with no dictionary.
 namespace okhor
 
-// Okhor core: Avro Phonetic transliteration (English -> Bangla Unicode).
-//
-// This is an original, clean-room implementation of the documented
-// Avro Phonetic scheme (the typing scheme published by OmicronLab
-// and used by Avro Keyboard and OpenBangla Keyboard). No source
-// code or dictionary data was copied from either project; see
-// NOTICE. The scheme, as documented:
-//
-//   Vowels (independent / kar, context decides):
-//     o অ (inherent after a consonant), a আ/া, i ই/ি, I/ee ঈ/ী,
-//     u/oo উ/ু, U ঊ/ূ, rri ঋ/ৃ, e এ/ে, OI ঐ/ৈ, O ও/ো, OU ঔ/ৌ
-//   Consonants:
-//     k ক, kh খ, g গ, gh ঘ, Ng ঙ, c চ, ch ছ, chh ছ, j জ, jh ঝ,
-//     NG/nj ঞ, T ট, Th ঠ, D ড, Dh ঢ, N ণ, t ত, th থ, d দ, dh ধ,
-//     n ন, p প, ph/f ফ, b ব, bh/v ভ, m ম, z য, r র, l ল, sh/S শ,
-//     Sh ষ, s স, h হ, R ড়, Rh ঢ়, y/Y য়, J জ়, ng ং, : ঃ, ^ ঁ,
-//     t`` ৎ, $ ৳, . । (দাঁড়ি), ,, হসন্ত (্)
-//   Adjacent consonants form conjuncts automatically (kkh ক্ষ,
-//   gg জ্ঞ, str স্ত্র, kormo কর্ম with reph, kr ক্র with র-ফলা).
-//   Consonant + y is য-ফলা (bybohar ব্যবহার), consonant + w is
-//   ব-ফলা (bishwo বিশ্ব), Z forces য-ফলা anywhere.
-//   Backtick escapes: before a vowel it forces the independent
-//   form (ek`i একই), after a vowel it forces the kar (a` া),
-//   between consonants it breaks a conjunct (ag`lano আগলানো),
-//   and .` / :` give a literal dot / colon.
-//   Digits 0-9 become Bangla digits ০-৯.
-//
-// Okhor conveniences beyond the documented scheme (documented in
-// README): sentence-initial capitals that Avro leaves unassigned
-// map like their lowercase (Ami আমি, Bangla বাংলা, Emon এমন),
-// aa is আ/া, and a word-final o after a simple consonant is ো
-// (bhalo ভালো, acho আছো) while after a conjunct it stays
-// inherent (kormo কর্ম, onggo অঙ্গ). Words whose spelling the
-// scheme alone cannot produce (dhonnobad ধন্যবাদ, krishno কৃষ্ণ)
-// are fixed by the small original autocorrect table in
-// dictionary.blood, exactly the role Avro's dictionary plays;
-// transliterate_raw exposes the scheme with no dictionary.
 
 /// User-supplied autocorrect rules, checked before the built-in
 /// table by `transliterate_with`. Create with `autocorrect_new`,
 /// add entries with `autocorrect_add`.
 pub struct Autocorrect {
-    entries: Vec<(str, str)>
+    priv entries: Vec<(str, str)>
 }
 
 /// An empty set of user autocorrect rules.
@@ -64,12 +64,12 @@ pub fn autocorrect_add(mut rules: Autocorrect, from: str, to: str) {
 
 /// The package version, as a string.
 pub fn version() -> str {
-    "0.4.0"
+    "0.5.0"
 }
 
 // ---- shared helpers (same namespace, used by the other files) ----
 
-fn cps(s: str) -> Vec<u64> {
+priv fn cps(s: str) -> Vec<u64> {
     let out = Vec.with_capacity<u64>(s.len())
     for c in s.chars() {
         out.push(c.to_u64())
@@ -77,7 +77,7 @@ fn cps(s: str) -> Vec<u64> {
     out
 }
 
-fn str_of(points: Vec<u64>, from: u64, to: u64) -> str {
+priv fn str_of(points: Vec<u64>, from: u64, to: u64) -> str {
     // Manual UTF-8 encoding into a byte buffer (v0.2.0),
     // instead of one push_char call per codepoint.
     let bytes = Vec.with_capacity<u8>((to - from) * 3)
@@ -102,24 +102,24 @@ fn str_of(points: Vec<u64>, from: u64, to: u64) -> str {
     std.text.from_utf8_lossy(bytes)
 }
 
-fn cp_str(cp: u64) -> str {
+priv fn cp_str(cp: u64) -> str {
     let out = ""
     std.text.push_char(mut out, std.text.Char(cp.to_u32()))
     out
 }
 
-fn is_bangla_cp(cp: u64) -> bool {
+priv fn is_bangla_cp(cp: u64) -> bool {
     cp >= 0x0980 && cp <= 0x09FF
 }
 
-fn is_bangla_consonant_cp(cp: u64) -> bool {
+priv fn is_bangla_consonant_cp(cp: u64) -> bool {
     // ক..হ, plus ড় ঢ় য় (precomposed) and জ়'s base জ.
     (cp >= 0x0995 && cp <= 0x09A8) || (cp >= 0x09AA && cp <= 0x09B0)
         || cp == 0x09B2 || (cp >= 0x09B6 && cp <= 0x09B9)
         || cp == 0x09DC || cp == 0x09DD || cp == 0x09DF
 }
 
-fn is_bangla_kar_cp(cp: u64) -> bool {
+priv fn is_bangla_kar_cp(cp: u64) -> bool {
     cp == 0x09BE || cp == 0x09BF || cp == 0x09C0 || cp == 0x09C1
         || cp == 0x09C2 || cp == 0x09C3 || cp == 0x09C7 || cp == 0x09C8
         || cp == 0x09CB || cp == 0x09CC || cp == 0x09D7
@@ -138,7 +138,7 @@ fn is_bangla_kar_cp(cp: u64) -> bool {
 //   kind 7 w (ব-ফলা after a consonant, ও elsewhere)
 //   kind 8 y (য-ফলা after a consonant, য় elsewhere)
 
-fn is_consonant_letter(b: u8) -> bool {
+priv fn is_consonant_letter(b: u8) -> bool {
     // Letters that can start a consonant token (for rr reph):
     // a-z/A-Z minus vowels and y/Y (matches the v0.1.1 table).
     if b >= 97 && b <= 122 {
@@ -157,7 +157,7 @@ fn is_consonant_letter(b: u8) -> bool {
 // the candidate token's bytes directly. Token-for-token
 // identical to the old table (same order = same precedence):
 // 3-byte tokens, then 2-byte, then digits, then 1-byte.
-fn match_at(s: str, i: u64) -> (u64, u64, str, str) {
+priv fn match_at(s: str, i: u64) -> (u64, u64, str, str) {
     let b = s.byte(i)
     if b >= 128 {
         // Passthrough: one whole UTF-8 character.
@@ -259,19 +259,19 @@ fn match_at(s: str, i: u64) -> (u64, u64, str, str) {
     (1, 0, s[i..i + 1].clone(), "")
 }
 
-fn is_velar(text: str) -> bool {
+priv fn is_velar(text: str) -> bool {
     text == "ক" || text == "খ" || text == "গ" || text == "ঘ"
 }
 
-fn is_palatal(text: str) -> bool {
+priv fn is_palatal(text: str) -> bool {
     text == "চ" || text == "ছ" || text == "জ" || text == "ঝ"
 }
 
-fn is_retroflex(text: str) -> bool {
+priv fn is_retroflex(text: str) -> bool {
     text == "ট" || text == "ঠ" || text == "ড" || text == "ঢ"
 }
 
-fn is_bangla_digit_text(text: str) -> bool {
+priv fn is_bangla_digit_text(text: str) -> bool {
     text == "০" || text == "১" || text == "২" || text == "৩" || text == "৪"
         || text == "৫" || text == "৬" || text == "৭" || text == "৮" || text == "৯"
 }
@@ -486,12 +486,12 @@ pub fn transliterate_raw(s: str) -> str {
     out
 }
 
-fn is_word_byte(b: u8) -> bool {
+priv fn is_word_byte(b: u8) -> bool {
     (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 96 || b == 94
         || b == 58 || b == 36
 }
 
-fn lower_first(s: str) -> str {
+priv fn lower_first(s: str) -> str {
     if s.len() == 0 { return s.clone() }
     let b = s.byte(0)
     if b >= 65 && b <= 90 {
@@ -507,7 +507,7 @@ fn lower_first(s: str) -> str {
 // autocorrect/user-dictionary *lookups*, never for the raw
 // scheme fallback, so phonetic capitals (Taka -> টাকা,
 // Nodi -> ণদি) keep their meaning.
-fn word_lower(s: str) -> str {
+priv fn word_lower(s: str) -> str {
     let out = ""
     for i in 0..s.len() {
         let b = s.byte(i)
@@ -520,7 +520,7 @@ fn word_lower(s: str) -> str {
     out
 }
 
-fn rules_find(rules: Autocorrect, word: str) -> Option<str> {
+priv fn rules_find(rules: Autocorrect, word: str) -> Option<str> {
     for i in 0..rules.entries.len() {
         if rules.entries[i].0 == word {
             return .Some(rules.entries[i].1.clone())
@@ -532,7 +532,7 @@ fn rules_find(rules: Autocorrect, word: str) -> Option<str> {
 // Resolve one typed stem to its Bangla base: learned words
 // first (strongest count), then user rules, then the
 // built-in autocorrect table, then the dictionary index.
-fn resolve_stem(stem: str, rules: Autocorrect, dict: UserDict) -> Option<str> {
+priv fn resolve_stem(stem: str, rules: Autocorrect, dict: UserDict) -> Option<str> {
     let learned = dict_best(dict, stem)
     if learned.is_some() { return learned }
     let ruled = rules_find(rules, stem)
@@ -547,7 +547,7 @@ fn resolve_stem(stem: str, rules: Autocorrect, dict: UserDict) -> Option<str> {
 // Compound suffix spellings for the stem+suffix fallback in
 // convert_word, longest first. "r" alone is excluded: too
 // many scheme words end in r for the split to be safe.
-fn compound_form(word: str, rules: Autocorrect, dict: UserDict) -> Option<str> {
+priv fn compound_form(word: str, rules: Autocorrect, dict: UserDict) -> Option<str> {
     // Cheap gate: every compound suffix ends in o, r or e.
     if word.len() == 0 { return .None }
     let lastb = word.byte(word.len() - 1)
@@ -577,7 +577,7 @@ fn compound_form(word: str, rules: Autocorrect, dict: UserDict) -> Option<str> {
     .None
 }
 
-fn convert_word(word: str, rules: Autocorrect, dict: UserDict, any_upper: bool) -> str {
+priv fn convert_word(word: str, rules: Autocorrect, dict: UserDict, any_upper: bool) -> str {
     if dict.entries.len() > 0 {
         let learned = dict_best(dict, word)
         if learned.is_some() { return learned ?? "" }
@@ -594,7 +594,7 @@ fn convert_word(word: str, rules: Autocorrect, dict: UserDict, any_upper: bool) 
 // the compound stem+suffix fallback, then the raw scheme.
 // Split out so the hit path above stays the size it was in
 // v0.2.0 (exact hits never pay for the variant machinery).
-fn convert_word_slow(word: str, rules: Autocorrect, dict: UserDict, any_upper: bool) -> str {
+priv fn convert_word_slow(word: str, rules: Autocorrect, dict: UserDict, any_upper: bool) -> str {
     // Sentence-case and ALL-CAPS variants consult the same
     // tables (Facebook / FACEBOOK -> ফেসবুক); the raw scheme
     // below still sees the original casing, and any_upper
@@ -624,7 +624,7 @@ fn convert_word_slow(word: str, rules: Autocorrect, dict: UserDict, any_upper: b
     transliterate_raw(word)
 }
 
-fn transliterate_impl(s: str, rules: Autocorrect, dict: UserDict) -> str {
+priv fn transliterate_impl(s: str, rules: Autocorrect, dict: UserDict) -> str {
     let out = ""
     let i: u64 = 0
     loop {

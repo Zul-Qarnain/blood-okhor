@@ -1,17 +1,17 @@
+/// Reverse phonetic conversion: Bangla Unicode -> Latin phonetic
+/// spelling, in the spirit of OpenBangla's dhoni. Original code;
+/// the mapping is the documented Avro Phonetic scheme read
+/// backwards, with two readability choices: ো is written "o"
+/// (ভালোবাসা -> "bhalobasa", not "bhalObasa") and a consonant
+/// followed by another consonant with no kar or hasanta between
+/// them gets its inherent "o" written out (কেমন -> "kemon").
+/// The result is meant for search keys, suggestion matching and
+/// display; it is not guaranteed to round-trip through
+/// transliterate_raw for dictionary-dependent words.
 namespace okhor
 
-// Reverse phonetic conversion: Bangla Unicode -> Latin phonetic
-// spelling, in the spirit of OpenBangla's dhoni. Original code;
-// the mapping is the documented Avro Phonetic scheme read
-// backwards, with two readability choices: ো is written "o"
-// (ভালোবাসা -> "bhalobasa", not "bhalObasa") and a consonant
-// followed by another consonant with no kar or hasanta between
-// them gets its inherent "o" written out (কেমন -> "kemon").
-// The result is meant for search keys, suggestion matching and
-// display; it is not guaranteed to round-trip through
-// transliterate_raw for dictionary-dependent words.
 
-fn reverse_consonant(cp: u64) -> str {
+priv fn reverse_consonant(cp: u64) -> str {
     if cp == 0x0995 { return "k" }
     if cp == 0x0996 { return "kh" }
     if cp == 0x0997 { return "g" }
@@ -50,7 +50,7 @@ fn reverse_consonant(cp: u64) -> str {
     ""
 }
 
-fn reverse_vowel(cp: u64) -> str {
+priv fn reverse_vowel(cp: u64) -> str {
     if cp == 0x0985 { return "o" }
     if cp == 0x0986 { return "a" }
     if cp == 0x0987 { return "i" }
@@ -65,7 +65,7 @@ fn reverse_vowel(cp: u64) -> str {
     ""
 }
 
-fn reverse_kar(cp: u64) -> str {
+priv fn reverse_kar(cp: u64) -> str {
     if cp == 0x09BE { return "a" }
     if cp == 0x09BF { return "i" }
     if cp == 0x09C0 { return "I" }

@@ -1,42 +1,42 @@
+/// Avro layout file (v5) import and editable custom layouts
+/// (v0.3.0).
+///
+/// Avro Keyboard stores keyboard layouts as XML-ish text
+/// files (.avrolayout, version 5): a LayoutName, an
+/// AvroKeyboardVersion marker, and one element per key and
+/// layer named Key_<KEY>_<LAYER> whose text is the character
+/// that key produces. This file is an original parser for
+/// that *format* (element names are the factual format
+/// spec, shared with the reference projects' loaders); no
+/// layout file, key legend, or image data from any reference
+/// project is embedded here. Parsing is pure text handling:
+/// a shell reads the file and passes its contents in.
+///
+/// Key naming in the format: single letters/digits name
+/// themselves; COMMA, PERIOD, MINUS and PLUS name the , . -
+/// and = keys; OEM1..OEM7 name the US-layout ; / ` [ \ ] '
+/// keys in Windows virtual-key order (OEM1=';' ... OEM7='\''
+/// — the same factual identification the reference layout
+/// converters use). Layers: Normal, Shift, AltGr,
+/// ShiftAltGr. Numpad elements (Num0..., NumAdd...) have no
+/// counterpart in Okhor's 47-key model and are ignored.
+///
+/// A parsed layout is a CustomLayout: 188 cells (47 keys ×
+/// 4 layers) in Okhor's own key order, editable via
+/// custom_layout_set, consumable via convert_keys_custom*
+/// and session_new_custom.
 namespace okhor
 
-// Avro layout file (v5) import and editable custom layouts
-// (v0.3.0).
-//
-// Avro Keyboard stores keyboard layouts as XML-ish text
-// files (.avrolayout, version 5): a LayoutName, an
-// AvroKeyboardVersion marker, and one element per key and
-// layer named Key_<KEY>_<LAYER> whose text is the character
-// that key produces. This file is an original parser for
-// that *format* (element names are the factual format
-// spec, shared with the reference projects' loaders); no
-// layout file, key legend, or image data from any reference
-// project is embedded here. Parsing is pure text handling:
-// a shell reads the file and passes its contents in.
-//
-// Key naming in the format: single letters/digits name
-// themselves; COMMA, PERIOD, MINUS and PLUS name the , . -
-// and = keys; OEM1..OEM7 name the US-layout ; / ` [ \ ] '
-// keys in Windows virtual-key order (OEM1=';' ... OEM7='\''
-// — the same factual identification the reference layout
-// converters use). Layers: Normal, Shift, AltGr,
-// ShiftAltGr. Numpad elements (Num0..., NumAdd...) have no
-// counterpart in Okhor's 47-key model and are ignored.
-//
-// A parsed layout is a CustomLayout: 188 cells (47 keys ×
-// 4 layers) in Okhor's own key order, editable via
-// custom_layout_set, consumable via convert_keys_custom*
-// and session_new_custom.
 
 /// An editable keyboard layout: a name plus 47 keys × 4
 /// layers of produced strings ("" = unmapped), in the same
 /// key order as the built-in layout tables.
 pub struct CustomLayout {
-    name: str
-    cells: Vec<str>
+    priv name: str
+    priv cells: Vec<str>
 }
 
-fn custom_cells_new() -> Vec<str> {
+priv fn custom_cells_new() -> Vec<str> {
     let cells = Vec.new<str>()
     for i in 0..188 {
         let _ = i
@@ -58,7 +58,7 @@ pub fn custom_layout_name(cs: CustomLayout) -> str {
     cs.name.clone()
 }
 
-fn custom_cell_at(cs: CustomLayout, keyidx: u64, layer: u64) -> str {
+priv fn custom_cell_at(cs: CustomLayout, keyidx: u64, layer: u64) -> str {
     if keyidx >= 47 || layer > 3 { return "" }
     if cs.cells.len() != 188 { return "" }
     cs.cells[layer * 47 + keyidx].clone()
@@ -91,7 +91,7 @@ pub fn custom_layout_key(cs: CustomLayout, key: str, layer: u64) -> str {
 
 // ---- v5 format mapping ----
 
-fn layout_key_name_index(name: str) -> u64 {
+priv fn layout_key_name_index(name: str) -> u64 {
     if name.len() == 1 {
         let b = name.byte(0)
         if (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) {
@@ -113,7 +113,7 @@ fn layout_key_name_index(name: str) -> u64 {
     99
 }
 
-fn layout_layer_index(name: str) -> u64 {
+priv fn layout_layer_index(name: str) -> u64 {
     if name == "Normal" { return 0 }
     if name == "Shift" { return 1 }
     if name == "AltGr" { return 2 }
@@ -122,7 +122,7 @@ fn layout_layer_index(name: str) -> u64 {
 }
 
 // Index of `needle` in `hay` at or after byte `from`, if any.
-fn find_substr(hay: str, needle: str, from: u64) -> Option<u64> {
+priv fn find_substr(hay: str, needle: str, from: u64) -> Option<u64> {
     if needle.len() == 0 || needle.len() > hay.len() { return .None }
     let last = hay.len() - needle.len()
     let i: u64 = from
@@ -138,7 +138,7 @@ fn find_substr(hay: str, needle: str, from: u64) -> Option<u64> {
     .None
 }
 
-fn unescape_xml(s: str) -> str {
+priv fn unescape_xml(s: str) -> str {
     if !s.contains("&") { return s.clone() }
     let out = ""
     let i: u64 = 0
@@ -221,7 +221,7 @@ fn unescape_xml(s: str) -> str {
     out
 }
 
-fn clean_element_text(raw: str) -> str {
+priv fn clean_element_text(raw: str) -> str {
     let t = trim_ws(raw)
     if t.starts_with("<![CDATA[") && t.ends_with("]]>") && t.len() >= 12 {
         return trim_ws(t[9..t.len() - 3])
@@ -231,7 +231,7 @@ fn clean_element_text(raw: str) -> str {
 
 // Text content of the first <tag>...</tag> element, cleaned,
 // if present and closed.
-fn element_text(text: str, tag: str) -> Option<str> {
+priv fn element_text(text: str, tag: str) -> Option<str> {
     let open = "<"
     open.push(tag)
     open.push(">")
@@ -324,7 +324,7 @@ pub fn layoutfile_parse(text: str) -> Option<CustomLayout> {
 
 // ---- conversion with a cell table ----
 
-fn convert_with_cells(cells: Vec<str>, keys: str, altgr: bool) -> str {
+priv fn convert_with_cells(cells: Vec<str>, keys: str, altgr: bool) -> str {
     let out = ""
     let i: u64 = 0
     loop {

@@ -25,18 +25,21 @@ source code or dictionary/data files were copied from
 Avro Keyboard (MPL-2.0) or OpenBangla Keyboard (GPL-3.0);
 see `NOTICE` and `docs/ANALYSIS.md`.
 
-**Status: published 0.4.0.** Okhor is available on
+**Status: published 0.5.0.** Okhor is available on
 [GitHub](https://github.com/Zul-Qarnain/blood-okhor) and in
 the [blood.supply](https://blood.supply/registry/#/zul-qarnain/okhor)
 registry (see *Install* below).
 
-**Honest limits (0.3.0):** Okhor is a library/engine only —
+**Honest limits:** Okhor is a library/engine only —
 pure Blood conversion logic with no OS IME app shell yet
 (no IBus/TSF shell, GUI, or layout editor; see
-`docs/ROADMAP.md`), and the embedded dictionary is small
-(213,849-word union of upodesh + Google lexicon + bn_50k +
-the original 184 roots, generated into a compact blob index —
-see *Suggestions, dictionary, spell-check* below). Spell
+`docs/ROADMAP.md`). The embedded dictionary is the full
+213,849-word union of upodesh + Google lexicon + bn_50k +
+the original 184 roots, generated into a bucketed blob
+index (see *Suggestions, dictionary, spell-check* below
+and `docs/ARCHITECTURE.md`). 0.5.0 is an architecture-only
+release (layered `src/`, split generated data, tightened
+visibility) with no behaviour change. Spell
 search over the full dictionary is bucketed by first letter
 (dictionary words whose first letter is itself mistyped are
 found only among the original 184 roots). Bijoy conversion
@@ -50,7 +53,7 @@ can be imported as editable custom layouts.
 From GitHub:
 
 ```sh
-blood pkg add github:Zul-Qarnain/blood-okhor@v0.4.0 --name okhor
+blood pkg add github:Zul-Qarnain/blood-okhor@v0.5.0 --name okhor
 ```
 
 Or from the [blood.supply registry](https://blood.supply/registry/#/zul-qarnain/okhor):
@@ -92,7 +95,7 @@ A second, larger probe of edge cases lives in
 
 ## API
 
-Namespace `okhor`, version `0.4.0` (`okhor.version()`).
+Namespace `okhor`, version `0.5.0` (`okhor.version()`).
 
 ### Avro Phonetic — English -> Bangla
 
@@ -180,7 +183,7 @@ of every permissively licensed source available: upodesh
 words (MIT), the Google bn lexicon (CC BY 4.0) and bn_50k
 frequency words (CC BY-SA 4.0, words only — the frequency
 tiers derived from its counts live in their own fenced file,
-`src/weights_data.blood`; see NOTICE and data/README.md for
+`src/data/weights_data.blood`; see NOTICE and data/README.md for
 per-source licenses, counts and regeneration). Original-root
 bands/scores are unchanged; new full-dictionary words rank by
 frequency tier inside their bands (exact reverse-phonetic
@@ -241,7 +244,7 @@ autocorrect-produced words recognised as dictionary roots
 - `bijoy_to_unicode(s)` — the inverse parser:
   `bijoy_to_unicode("evsjv Avgvi fvlv|")` is
   `"বাংলা আমার ভাষা।"`. Round-trips the table-covered
-  clusters; documented limits are in `src/bijoy.blood`
+  clusters; documented limits are in `src/bijoy/bijoy.blood`
   (joiners dropped; `|`/`\`/ASCII digits read back as
   ।/॥/Bangla digits; the reference forward loss for
   ত-final conjunct + ু beyond স্তু/ন্তু). The conversion
@@ -296,17 +299,39 @@ network use at runtime, no capabilities.
 
 ## Layout of this package
 
-- `src/okhor.blood` — phonetic engine, digits, user rules
-- `src/dictionary.blood` — word list, autocorrect, suggest/spell
-- `src/layouts.blood` — five fixed layouts + key conversion
-- `src/automation.blood` — typing automation
-- `src/reverse.blood` — Bangla -> Latin phonetic
-- `src/session.blood` — incremental IME sessions + grapheme helpers
+Layered `src/` tree, one-way dependencies (see
+`docs/ARCHITECTURE.md` for the full picture):
+
+- `src/scheme/` — `okhor.blood` phonetic engine + digits +
+  user rules, `reverse.blood` Bangla -> Latin phonetic,
+  `automation.blood` typing automation
+- `src/layouts/` — `layouts.blood` five fixed layouts +
+  key conversion, `layoutfile.blood` Avro v5 layout-file
+  parser + custom layouts
+- `src/lexicon/` — `lexicon.blood` word list, autocorrect,
+  indexed lookups, full-dictionary accessors;
+  `userdict.blood` learned user dictionary
+- `src/ranker/` — `ranker.blood` `candidates` / `suggest` /
+  `spell_suggestions`
+- `src/bijoy/` — `bijoy.blood` Bijoy 2000 <-> Unicode
+- `src/session/` — `session.blood` incremental IME sessions
+  + grapheme helpers
+- `src/data/` — GENERATED files only (`dict_data.blood`
+  facade + `dict_blob_NN` / `rev_blob_NN` groups,
+  `weights_data.blood` facade + `weight_blob_NN` groups,
+  `bijoy_data.blood`); rebuild with
+  `tools/generate_dictionary.py` / `tools/generate_bijoy.py`,
+  never edit by hand
+- `tests/` — per-layer exact-Unicode test files
+  (`scheme_tests.blood`, `lexicon_tests.blood`,
+  `ranker_tests.blood`, `layouts_tests.blood`,
+  `session_tests.blood`, `userdict_tests.blood`,
+  `bijoy_tests.blood`; 40 tests)
 - `benches/okhor_bench_tests.blood` — `blood bench` benchmarks
-- `tests/okhor_tests.blood` — exact-Unicode test suite
 - `examples/demo.blood`, `examples/probe.blood` — runnable demos
-- `docs/ARCHITECTURE.md` — layers, indexes, measured performance
+- `docs/ARCHITECTURE.md` — layers, data layout, measured performance
 - `docs/ANALYSIS.md`, `docs/ROADMAP.md` — reference analysis, roadmap
+- `AGENTS.md` — contributor/agent quick rules
 
 ## License
 

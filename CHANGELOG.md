@@ -4,6 +4,80 @@ All notable changes to Okhor are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/), semantic
 versioning.
 
+## [0.5.0] — 2026-12-31
+
+Architecture perfection pass (evidence: Blood 0.0.27
+first-party `pkg/` + `docs/style.md`, community
+`blood-instructor`/`blood-globset`/`blood-adbc-mysql`/`bpe`,
+riti trait layout). **No behaviour change** and **no
+public API rename**: every `pub` name, argument order and
+score band is unchanged; `caps: []` unchanged; dictionary
+count stays 213,849; licences/attribution unchanged.
+
+### Changed (structure only, golden outputs identical)
+
+- Layered `src/` tree with one-way dependencies (see
+  `docs/ARCHITECTURE.md`): `scheme/` (phonetic engine,
+  reverse, automation), `layouts/` (fixed layouts +
+  Avro v5 layout-file parser), `lexicon/` (hand roots/
+  autocorrect + full-dictionary accessors + learned
+  `UserDict`), `ranker/` (split out of the old
+  `dictionary.blood`: `candidates`/`suggest`/
+  `spell_suggestions`), `bijoy/`, `session/`, and
+  `data/` for generated files only. All files remain
+  `namespace okhor`; folders are owners.
+- Generated dictionary split: the 9,080,991-byte
+  `src/dict_data.blood` is now a 32,869-byte facade
+  (index arrays) plus size-packed blob group files
+  (`src/data/dict_blob_NN.blood` x8,
+  `rev_blob_NN.blood` x6, `weight_blob_NN.blood` x1;
+  each <=768 KiB escaped). Every blob string and index
+  array was machine-compared byte-equal against the
+  v0.4.0 files after regeneration. `weights_data.blood`
+  remains the only CC BY-SA 4.0 data (facade + its group
+  files, each fence-headed).
+- Visibility tightening: all 125 formerly-bare helper
+  functions are now `priv fn`, and the four handle
+  structs (`Session`, `UserDict`, `Autocorrect`,
+  `CustomLayout`) have `priv` fields behind their
+  constructors. The documented `pub` API (78 functions)
+  is unchanged. Breaking only for undocumented uses:
+  constructing the handle structs by literal outside the
+  package, or calling formerly-bare internal helpers
+  (e.g. `okhor.cps`) from another package — neither was
+  ever in the README/SKILL API.
+- Tests split per layer (`tests/scheme_tests.blood`,
+  `lexicon_tests`, `ranker_tests`, `layouts_tests`,
+  `session_tests`, `userdict_tests`, `bijoy_tests`):
+  same namespace `okhor.tests`, same 40 test titles,
+  same assertions (except the version-string assert).
+- Every hand-written and generated `.blood` file now
+  opens with a `///` module doc above `namespace`
+  (visible via `blood map --docs`), per Blood's style
+  guide. Generators updated (`tools/generate_dictionary.py`
+  reads roots from `src/lexicon/lexicon.blood` and writes
+  `src/data/`; `tools/generate_bijoy.py` writes
+  `src/data/bijoy_data.blood`); both remain
+  byte-idempotent (dictionary regen verified diff-clean;
+  CI now enforces it).
+- `package.blood` stays minimal (`name`, `version`,
+  `caps: []`, `toolchain`): an explicit `src: "src"` was
+  tested and reverted because Blood 0.0.27 then refuses
+  `blood bench benches/okhor_bench_tests.blood`.
+- Batched header comment in `benches/okhor_bench_tests.blood`
+  corrected (it named a nonexistent bench path).
+
+### Performance (same harness, median ratio vs v0.4.0)
+
+`blood bench benches/okhor_bench_tests.blood --compare
+v050-pre` (baseline saved on the untouched v0.4.0 tree):
+transliterate 0.996x, transliterate_raw 0.988x, suggest
+0.988x, spell 1.002x; all 14 benches within ±1.3% except
+transliterate_user 0.943x (faster). Cold `blood check`
+(fresh `--db`, 3 runs each, final A/B): 1.350 s -> 1.324 s
+median — unchanged within noise. `blood check` / `lint` 0 / tests 40/40 /
+demo / probe / consumer green.
+
 ## [0.4.0] — 2026-12-31
 
 Dictionary + Bijoy release: the full union of every available

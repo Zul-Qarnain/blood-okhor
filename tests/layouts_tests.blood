@@ -1,0 +1,126 @@
+/// Tests for fixed layouts and typing automation
+/// (`src/layouts/layouts.blood`, `src/layouts/layoutfile.blood`,
+/// `src/scheme/automation.blood`): key conversion, AltGr
+/// layers, vowel forming / kar joining / reph / chandrabindu
+/// fixes, and Avro v5 layout-file parsing.
+namespace okhor.tests
+
+test "typing automation" {
+    assert okhor.form_vowels("অা") == "আ"
+    assert okhor.form_vowels("অে") == "এ"
+    assert okhor.form_vowels("অৌ") == "ঔ"
+    assert okhor.form_vowels("কা") == "কা"
+    assert okhor.join_kars("িক") == "কি"
+    assert okhor.join_kars("েক") == "কে"
+    assert okhor.join_kars("েক্ষ") == "ক্ষে"
+    assert okhor.join_kars("কো") == "কো"
+    assert okhor.join_kars("কৌ") == "কৌ"
+    assert okhor.join_kars("কআ") == "কা"
+    assert okhor.fix_chandrabindu("কঁা") == "কাঁ"
+    assert okhor.fix_chandrabindu("চঁাদ") == "চাঁদ"
+    assert okhor.fix_chandrabindu("কাঁ") == "কাঁ"
+    assert okhor.fix_reph("কর্") == "র্ক"
+    assert okhor.fix_reph("কর্ম") == "কর্ম"
+    assert okhor.normalize_typing("িক") == "কি"
+    assert okhor.normalize_typing("কঁা") == "কাঁ"
+}
+
+test "fixed layouts" {
+    assert okhor.layout_names().len() == 5
+    assert okhor.layout_names()[0] == "probhat"
+    assert okhor.layout_names()[1] == "national"
+    // Probhat: a = া, shift+A = অ, v = আ, m = ম, i = ি.
+    assert okhor.layout_key("probhat", "a", 0) == "া"
+    assert okhor.layout_key("probhat", "a", 1) == "অ"
+    assert okhor.layout_key("probhat", "a", 2) == "ঌ"
+    assert okhor.layout_key("probhat", "a", 3) == "ৠ"
+    assert okhor.convert_keys("probhat", "vmi") == "আমি"
+    assert okhor.convert_keys("probhat", "baLla") == "বাংলা"
+    assert okhor.convert_keys("probhat", "vmi baLla") == "আমি বাংলা"
+    // National (Jatiya): f = ব, h = া, Q = ং, V = ল.
+    assert okhor.convert_keys("national", "fhQVh") == "বাংলা"
+    assert okhor.layout_key("national", "h", 0) == "া"
+    // Munir Optima: z = আ, p = ম, l = ি.
+    assert okhor.convert_keys("munir-optima", "zpl") == "আমি"
+    assert okhor.convert_keys("munir-optima", ";h8.h") == "বাংলা"
+    // Every layout maps the a-z keys in both layers.
+    for i in 0..okhor.layout_names().len() {
+        let name = okhor.layout_names()[i]
+        assert okhor.layout_key(name, "a", 0) != ""
+        assert okhor.layout_key(name, "a", 1) != ""
+        assert okhor.layout_key(name, "m", 0) != ""
+        assert okhor.layout_key(name, "1", 0) != ""
+        assert okhor.layout_key(name, "1", 1) != ""
+    }
+    // AltGr keys fall back to the normal layer when unmapped
+    // (Probhat maps no AltGr character for v, m or i).
+    assert okhor.convert_keys_altgr("probhat", "vmi") == "আমি"
+    assert okhor.convert_keys_altgr("probhat", "a") == "ঌ"
+    // Unknown layout / key are safe no-ops.
+    assert okhor.layout_key("nope", "a", 0) == ""
+    assert okhor.layout_key("probhat", "a", 9) == ""
+    assert okhor.layout_key("probhat", " ", 0) == ""
+    assert okhor.convert_keys("nope", "ami") == "ami"
+    assert okhor.convert_keys("probhat", "") == ""
+    // Normalized conversion runs the typing automation.
+    assert okhor.convert_keys_normalized("probhat", "vmi") == "আমি"
+}
+
+test "word-start vowel forming" {
+    assert okhor.form_vowels("া") == "আ"
+    assert okhor.form_vowels("্ু") == "উ"
+    assert okhor.form_vowels("ক া") == "ক আ"
+    assert okhor.form_vowels("কা") == "কা"
+    let dbl = okhor.normalize_typing("্্")
+    assert dbl.len() == 6
+    assert dbl.starts_with("্")
+    assert okhor.convert_keys_normalized("probhat", "a") == "আ"
+    // Conjunct-internal hasanta is untouched.
+    assert okhor.form_vowels("স্কু") == "স্কু"
+}
+
+test "layoutfile parse invented fixture" {
+    // Invented key legends solely to exercise the parser;
+    // no reference layout data is embedded in this package.
+    let text = ""
+    text.push("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    text.push("<Layout>\n")
+    text.push("<AvroKeyboardVersion>5</AvroKeyboardVersion>\n")
+    text.push("<LayoutName><![CDATA[TestLayout]]></LayoutName>\n")
+    text.push("<KeyData>\n")
+    text.push("<Key_a_Normal><![CDATA[কা]]></Key_a_Normal>\n")
+    text.push("<Key_a_Shift>কি</Key_a_Shift>\n")
+    text.push("<Key_b_Normal>&amp;</Key_b_Normal>\n")
+    text.push("<Key_c_Normal>&#2453;</Key_c_Normal>\n")
+    text.push("<Key_COMMA_Normal>,</Key_COMMA_Normal>\n")
+    text.push("<Key_OEM1_Shift>X;</Key_OEM1_Shift>\n")
+    text.push("<Key_1_Shift>1!</Key_1_Shift>\n")
+    text.push("</KeyData>\n</Layout>\n")
+    let parsed = okhor.layoutfile_parse(text)
+    assert parsed.is_some()
+    let cs = parsed ?? okhor.custom_layout_new("none")
+    assert okhor.custom_layout_name(cs) == "TestLayout"
+    assert okhor.custom_layout_key(cs, "a", 0) == "কা"
+    assert okhor.custom_layout_key(cs, "a", 1) == "কি"
+    assert okhor.custom_layout_key(cs, "A", 1) == "কি"
+    assert okhor.custom_layout_key(cs, "b", 0) == "&"
+    assert okhor.custom_layout_key(cs, "c", 0) == "ক"
+    assert okhor.custom_layout_key(cs, ",", 0) == ","
+    assert okhor.custom_layout_key(cs, ";", 1) == "X;"
+    assert okhor.convert_keys_custom(cs, "ab,") == "কা&,"
+    assert okhor.convert_keys_custom(cs, "A") == "কি"
+    assert okhor.convert_keys_custom(cs, ":") == "X;"
+    assert okhor.convert_keys_custom(cs, "!") == "1!"
+    // Editable after parsing.
+    assert okhor.custom_layout_set(mut cs, "a", 0, "ZZ")
+    assert okhor.custom_layout_key(cs, "a", 0) == "ZZ"
+    assert okhor.convert_keys_custom(cs, "a") == "ZZ"
+    assert !okhor.custom_layout_set(mut cs, " ", 0, "ZZ")
+    assert !okhor.custom_layout_set(mut cs, "a", 9, "ZZ")
+    // Non-5 versions and keyless text are rejected.
+    let v4 = okhor.layoutfile_parse("<AvroKeyboardVersion>4</AvroKeyboardVersion><Key_a_Normal>x</Key_a_Normal>")
+    assert v4.is_none()
+    assert okhor.layoutfile_parse("hello world").is_none()
+    assert okhor.layoutfile_parse("").is_none()
+    assert okhor.layoutfile_parse("<Layout><LayoutName>x</LayoutName></Layout>").is_none()
+}

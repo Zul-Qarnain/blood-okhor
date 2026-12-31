@@ -1,0 +1,136 @@
+/// Tests for the incremental IME session API
+/// (`src/session/session.blood`): feed/backspace/commit,
+/// grapheme-safe deletion, layout switching, custom-layout
+/// sessions, candidate commit and commit-and-learn.
+namespace okhor.tests
+
+test "session incremental equals transliterate" {
+    let corpus = ["ami bangla bhalobashi", "kemon acho", "okkhor",
+        "strI", "kkhoma", "kormo", "bybohar", "bishwo", "ek`i",
+        "du:kho", "ca^d", "2026", "Ami Bangla", "dhonnobad",
+        "facebook", "shubho shokal", "ami.&tumi", "10:30 e"]
+    for w in 0..corpus.len() {
+        let word = corpus[w]
+        let s = okhor.session_new()
+        for i in 0..word.len() {
+            let got = okhor.session_feed(mut s, word[i..i + 1])
+            assert got == okhor.transliterate(word[0..i + 1])
+            assert okhor.session_composition(s) == got
+        }
+        assert okhor.session_composition(s) == okhor.transliterate(word)
+        assert okhor.session_input(s) == word
+    }
+    let s2 = okhor.session_new()
+    assert okhor.session_feed(mut s2, "ami") == "আমি"
+    assert okhor.session_candidates(s2).contains("আমি")
+}
+
+test "session layout backspace commit reset" {
+    let s = okhor.session_new_layout("probhat")
+    assert okhor.session_feed(mut s, "v") == "আ"
+    assert okhor.session_feed(mut s, "m") == "আম"
+    assert okhor.session_feed(mut s, "i") == "আমি"
+    assert okhor.session_backspace(mut s) == "আম"
+    assert okhor.session_input(s) == "vm"
+    okhor.session_set_layout(mut s, "phonetic")
+    assert okhor.session_layout(s) == "phonetic"
+    assert okhor.session_input(s) == "vm"
+    okhor.session_reset(mut s)
+    assert okhor.session_composition(s) == ""
+    assert okhor.session_feed(mut s, "ami") == "আমি"
+    assert okhor.session_commit(mut s) == "আমি"
+    assert okhor.session_input(s) == ""
+    assert okhor.session_composition(s) == ""
+    let u = okhor.session_new_layout("nope")
+    assert okhor.session_feed(mut u, "ami") == "ami"
+}
+
+test "grapheme cluster safety" {
+    assert okhor.drop_last_grapheme("ক্ষ") == ""
+    assert okhor.drop_last_grapheme("স্ত্রী") == ""
+    assert okhor.drop_last_grapheme("কি") == ""
+    assert okhor.drop_last_grapheme("র্ক") == ""
+    assert okhor.drop_last_grapheme("কর্ম") == "ক"
+    assert okhor.drop_last_grapheme("আমি") == "আ"
+    assert okhor.drop_last_grapheme("") == ""
+    assert okhor.last_grapheme_len("ক্ষ") == 9
+    assert okhor.last_grapheme_len("কি") == 6
+    assert okhor.last_grapheme_len("") == 0
+    // Session backspace never splits a cluster: raw "kkh"
+    // backspaces to "kk", whose composition ক্ক is whole.
+    let s = okhor.session_new()
+    assert okhor.session_feed(mut s, "kkh") == "ক্ষ"
+    assert okhor.session_backspace(mut s) == "ক্ক"
+    assert okhor.session_input(s) == "kk"
+    // Bangla fed directly drops as one cluster.
+    let s2 = okhor.session_new()
+    okhor.session_feed(mut s2, "ক্ষ")
+    okhor.session_backspace(mut s2)
+    assert okhor.session_input(s2) == ""
+}
+
+test "custom layout session and altgr feeding" {
+    let text = ""
+    text.push("<AvroKeyboardVersion>5</AvroKeyboardVersion>")
+    text.push("<LayoutName><![CDATA[Mini]]></LayoutName>")
+    text.push("<Key_a_Normal><![CDATA[কা]]></Key_a_Normal>")
+    text.push("<Key_b_Normal><![CDATA[খা]]></Key_b_Normal>")
+    text.push("<Key_b_AltGr><![CDATA[খী]]></Key_b_AltGr>")
+    let cs = okhor.layoutfile_parse(text) ?? okhor.custom_layout_new("none")
+    let s = okhor.session_new_custom(cs)
+    assert okhor.session_layout(s) == "Mini"
+    assert okhor.session_feed(mut s, "a") == "কা"
+    assert okhor.session_feed_altgr(mut s, "b") == "কাখী"
+    assert okhor.session_input(s) == "ab"
+    assert okhor.session_backspace(mut s) == "কা"
+    assert okhor.session_feed(mut s, "b") == "কাখা"
+    okhor.session_set_layout(mut s, "probhat")
+    assert okhor.session_layout(s) == "probhat"
+    // Built-in layout AltGr layer through the session.
+    let p = okhor.session_new_layout("probhat")
+    let got = okhor.session_feed_altgr(mut p, "a")
+    assert got == okhor.layout_key("probhat", "a", 2)
+    assert got != ""
+    // AltGr marks do not leak into phonetic mode.
+    let ph = okhor.session_new()
+    assert okhor.session_feed_altgr(mut ph, "a") == "আ"
+}
+
+test "session candidate commit word backspace and learn" {
+    let s = okhor.session_new()
+    okhor.session_feed(mut s, "dhonno")
+    let cands = okhor.session_candidates(s)
+    let idx: u64 = 99
+    for i in 0..cands.len() {
+        if cands[i] == "ধন্যবাদ" { idx = i }
+    }
+    assert idx != 99
+    assert okhor.session_commit_candidate(mut s, idx) == "ধন্যবাদ"
+    assert okhor.session_input(s) == ""
+    // Default and out-of-range indices commit plainly.
+    let s2 = okhor.session_new()
+    okhor.session_feed(mut s2, "ami")
+    assert okhor.session_commit_candidate(mut s2, 99) == "আমি"
+    // Word backspace drops back to the separator.
+    let s3 = okhor.session_new()
+    okhor.session_feed(mut s3, "ami bangla")
+    assert okhor.session_backspace_word(mut s3) == "আমি "
+    assert okhor.session_input(s3) == "ami "
+    assert okhor.session_backspace_word(mut s3) == ""
+    // Commit-and-learn records the exact pairing.
+    let dict = okhor.userdict_new()
+    let s4 = okhor.session_new()
+    okhor.session_feed(mut s4, "amargram")
+    let committed = okhor.session_commit_learn(mut s4, mut dict, 0)
+    assert committed != ""
+    assert okhor.userdict_count(dict, "amargram", committed) == 1
+    assert okhor.transliterate_user("amargram", dict) == committed
+    // Learned session candidates surface the taught word.
+    let s5 = okhor.session_new()
+    okhor.session_feed(mut s5, "amargram")
+    assert okhor.session_candidates_with(s5, dict)[0] == committed
+}
+
+// Bijoy conversion (v0.4.0): forward vectors adapted from
+// OpenBangla/poriborton's MIT test-suite expectations (see
+// NOTICE); the Blood implementation is original Okhor code.

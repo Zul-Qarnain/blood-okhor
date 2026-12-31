@@ -1,27 +1,27 @@
+/// Fixed (non-phonetic) keyboard layouts: Probhat, National
+/// (Jatiya), Munir Optima, Avro Easy and Bornona.
+///
+/// In a fixed layout every physical key produces a fixed Bangla
+/// character, so typing is a key-by-key substitution plus the
+/// typing automations in src/scheme/automation.blood (vowel forming, kar
+/// joining, reph fixing, chandrabindu fixing). The tables below
+/// encode the factual key legends of the five layouts: for each of
+/// the 47 main US-keyboard keys (a-z, 0-9 and ` - = [ ] \\ ; ' , . /)
+/// the character produced unshifted, shifted, with AltGr, and with
+/// Shift+AltGr. These are standard published layout mappings
+/// (keyboard legends), written out as original Blood tables; no
+/// code or data files from Avro Keyboard or OpenBangla Keyboard
+/// were copied (see NOTICE). Empty AltGr entries mean that
+/// combination is unmapped in the layout.
+///
+/// `convert_keys` simulates typing: each character of the input
+/// is a US-layout keystroke as typed — an uppercase letter or a
+/// shifted symbol (! @ # $ % ^ & * ( ) _ + { } | : " < > ? ~)
+/// selects the shift layer of its key. Characters with no mapping
+/// (space, newline, unmapped keys, unknown layout names) pass
+/// through unchanged.
 namespace okhor
 
-// Fixed (non-phonetic) keyboard layouts: Probhat, National
-// (Jatiya), Munir Optima, Avro Easy and Bornona.
-//
-// In a fixed layout every physical key produces a fixed Bangla
-// character, so typing is a key-by-key substitution plus the
-// typing automations in automation.blood (vowel forming, kar
-// joining, reph fixing, chandrabindu fixing). The tables below
-// encode the factual key legends of the five layouts: for each of
-// the 47 main US-keyboard keys (a-z, 0-9 and ` - = [ ] \\ ; ' , . /)
-// the character produced unshifted, shifted, with AltGr, and with
-// Shift+AltGr. These are standard published layout mappings
-// (keyboard legends), written out as original Blood tables; no
-// code or data files from Avro Keyboard or OpenBangla Keyboard
-// were copied (see NOTICE). Empty AltGr entries mean that
-// combination is unmapped in the layout.
-//
-// `convert_keys` simulates typing: each character of the input
-// is a US-layout keystroke as typed — an uppercase letter or a
-// shifted symbol (! @ # $ % ^ & * ( ) _ + { } | : " < > ? ~)
-// selects the shift layer of its key. Characters with no mapping
-// (space, newline, unmapped keys, unknown layout names) pass
-// through unchanged.
 
 
 priv const PROBHAT_NORMAL: [str; 47] = [
@@ -225,7 +225,7 @@ priv const BORNO_SHIFT_ALTGR: [str; 47] = [
     "", "", "", "", "",
 ]
 
-fn layout_index(layout: str) -> u64 {
+priv fn layout_index(layout: str) -> u64 {
     if layout == "probhat" { return 0 }
     if layout == "national" { return 1 }
     if layout == "munir-optima" { return 2 }
@@ -234,7 +234,7 @@ fn layout_index(layout: str) -> u64 {
     99
 }
 
-fn layout_table_idx(li: u64, layer: u64, idx: u64) -> str {
+priv fn layout_table_idx(li: u64, layer: u64, idx: u64) -> str {
     if li == 0 {
         if layer == 0 { return PROBHAT_NORMAL[idx].clone() }
         if layer == 1 { return PROBHAT_SHIFT[idx].clone() }
@@ -267,7 +267,7 @@ fn layout_table_idx(li: u64, layer: u64, idx: u64) -> str {
 
 // Index of a base key: a-z 0..25 (either case), 0-9 26..35, then
 // ` - = [ ] \ ; ' , . / as 36..46. 99 when not a layout key.
-fn base_index(b: u8) -> u64 {
+priv fn base_index(b: u8) -> u64 {
     if b >= 97 && b <= 122 { return (b - 97).to_u64() }
     if b >= 65 && b <= 90 { return (b - 65).to_u64() }
     if b >= 48 && b <= 57 { return 26 + (b - 48).to_u64() }
@@ -287,7 +287,7 @@ fn base_index(b: u8) -> u64 {
 
 // The base key and shift state for a typed keystroke character.
 // Shifted symbols type their base key's shift layer.
-fn keystroke(b: u8) -> (u64, bool) {
+priv fn keystroke(b: u8) -> (u64, bool) {
     if b >= 65 && b <= 90 { return (base_index(b), true) }
     if b == 33 { return (base_index(49), true) }
     if b == 64 { return (base_index(50), true) }
@@ -341,7 +341,7 @@ pub fn layout_key(layout: str, key: str, layer: u64) -> str {
     layout_table_idx(li, layer, idx)
 }
 
-fn convert_impl(layout: str, keys: str, altgr: bool) -> str {
+priv fn convert_impl(layout: str, keys: str, altgr: bool) -> str {
     let li = layout_index(layout)
     if li == 99 { return keys.clone() }
     let out = ""

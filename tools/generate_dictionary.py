@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Regenerate Okhor's bundled dictionary data files (v0.4.0).
+"""Regenerate Okhor's bundled dictionary data files (v0.5.0).
 
 Original Python (stdlib only), written for the Okhor project.
 Rebuilds, from the raw source lists in data/:
 
-  src/dict_data.blood     Bangla word blobs (MIT upodesh words,
+  src/data/dict_data.blood    Facade: index arrays + the
+                          DICT_BLOBS / REV_BLOBS name tables.
+                          The blob strings themselves live in
+                          size-packed group files (dict_blob_NN,
+                          rev_blob_NN) in the same directory.
+                          Bangla word blobs (MIT upodesh words,
                           CC BY 4.0 Google lexicon words, and the
                           original Okhor roots; see NOTICE) plus a
                           reverse-phonetic index into the same words.
-  src/weights_data.blood  Per-word frequency tier digits derived
-                          from the CC BY-SA 4.0 bn_50k counts.
+  src/data/weights_data.blood Facade for the per-bucket tier
+                          digits derived from the CC BY-SA 4.0
+                          bn_50k counts (weight_blob_NN groups).
                           FENCED: only this file's data is
                           CC BY-SA 4.0 (see its header + NOTICE).
 
@@ -19,16 +25,16 @@ Inputs (all committed under data/ with their license files):
   data/bn_50k.txt          hermitdave/FrequencyWords bn (2018,
                            OpenSubtitles), CC BY-SA 4.0.
 The original 184 Okhor roots are read from the WORDS table in
-src/dictionary.blood (and their reverse spellings from WORD_REV,
+src/lexicon/lexicon.blood (and their reverse spellings from WORD_REV,
 as an assertion that the Python reverse port below still matches
-src/reverse.blood exactly).
+src/scheme/reverse.blood exactly).
 
 Processing: NFC, then compose nukta sequences (ড+় -> ড় etc.) so
 words match the precomposed spelling Okhor already uses; drop
 words with non-Bangla characters, no Bangla letter, or more
 than 24 codepoints; union all sources and deduplicate.
 
-Representation (see src/dict_access concept in dictionary.blood):
+Representation (see the blob accessors in src/lexicon/lexicon.blood):
 words sorted by codepoint order, grouped into buckets by first
 codepoint; each bucket is one newline-terminated blob joined by
 "\\n", with a block-offset index every BLOCK words. The reverse
@@ -53,7 +59,7 @@ MAX_CP = 24
 
 # ------------------------------------------------------------------
 # Reverse phonetic port. Mirrors bangla_to_phonetic in
-# src/reverse.blood (same codepoint tables and branch order);
+# src/scheme/reverse.blood (same codepoint tables and branch order);
 # validated against WORD_REV for the original 184 roots below.
 # ------------------------------------------------------------------
 
@@ -242,7 +248,7 @@ def clean(words):
 def parse_blood_str_array(src, name):
     m = re.search(rf"priv const {name}:.*?=\s*\[(.*?)\n\]", src, re.S)
     if not m:
-        raise SystemExit(f"cannot find {name} in dictionary.blood")
+        raise SystemExit(f"cannot find {name} in lexicon.blood")
     return re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
 
 
@@ -336,6 +342,59 @@ def emit_blob_array(f, name, blobs):
     f.write("]\n\n")
 
 
+# Blob strings are packed into group files of at most this many
+# escaped bytes, so no single generated file dwarfs the rest of
+# the package (v0.5.0; v0.4.0 shipped one 8.7 MB dict_data.blood).
+# Packing is greedy in bucket order and fully deterministic.
+MAX_GROUP_BYTES = 768 * 1024
+
+
+def pack_groups(blobs):
+    """Yield (start, end) bucket ranges packed under MAX_GROUP_BYTES."""
+    groups = []
+    start = 0
+    size = 0
+    for i, b in enumerate(blobs):
+        n = len(blood_escape(b).encode("utf-8")) + 32
+        if size and size + n > MAX_GROUP_BYTES:
+            groups.append((start, i))
+            start, size = i, 0
+        size += n
+    if blobs:
+        groups.append((start, len(blobs)))
+    return groups
+
+
+def emit_grouped_blobs(data_dir, facade_f, array_name, const_prefix,
+                       file_prefix, blobs, header_lines):
+    """Write blob group files; emit the facade name table.
+
+    Each blob b becomes `priv const {const_prefix}{i:02d}: str`;
+    group file g holds a consecutive range, named
+    {file_prefix}_{g:02d}.blood. Stale group files from an
+    earlier, larger packing are removed first.
+    """
+    import glob as _glob
+    import os as _os
+    for stale in _glob.glob(_os.path.join(data_dir, file_prefix + "_*.blood")):
+        _os.remove(stale)
+    groups = pack_groups(blobs)
+    for g, (lo, hi) in enumerate(groups):
+        path = _os.path.join(data_dir, f"{file_prefix}_{g:02d}.blood")
+        with open(path, "w", encoding="utf-8") as f:
+            for line in header_lines:
+                f.write(f"/// {line}\n" if line else "///\n")
+            f.write("namespace okhor\n\n")
+            for i in range(lo, hi):
+                f.write(f'priv const {const_prefix}{i:02d}: str = '
+                        f'"{blood_escape(blobs[i])}"\n\n')
+    facade_f.write(f"priv const {array_name}: [str; {len(blobs)}] = [\n")
+    for i in range(len(blobs)):
+        facade_f.write(f"    {const_prefix}{i:02d},\n")
+    facade_f.write("]\n\n")
+    return groups
+
+
 def build_buckets(items):
     """items: sorted list of (key, payload_str). Group by key[0]."""
     buckets = []
@@ -353,10 +412,10 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
 
-    dict_src = open(f"{args.src_dir}/dictionary.blood", encoding="utf-8").read()
+    dict_src = open(f"{args.src_dir}/lexicon/lexicon.blood", encoding="utf-8").read()
     orig_words = parse_blood_str_array(dict_src, "WORDS")
     orig_revs = parse_blood_str_array(dict_src, "WORD_REV")
-    # The Python reverse port must match src/reverse.blood exactly
+    # The Python reverse port must match src/scheme/reverse.blood exactly
     # on the original roots before we trust it for the full union.
     for w, expected in zip(orig_words, orig_revs):
         got = bangla_to_phonetic(w)
@@ -435,63 +494,89 @@ def main():
             rev_bucket_block_start[-1] + (len(entries) + BLOCK - 1) // BLOCK)
 
     n = len(words)
-    dict_header = f'''namespace okhor
-
-// GENERATED by tools/generate_dictionary.py -- do not edit by hand.
-// Rebuild: python3 tools/generate_dictionary.py
-//
-// The full Okhor dictionary (v0.4.0): {n} unique Bangla words
-// unioned from every available permissively-licensed source:
-//   * data/upodesh-words.txt  OpenBangla/upodesh (MIT,
-//     Copyright 2025 OpenBangla) -- see data/upodesh-LICENSE.
-//   * data/google-lexicon.tsv google/language-resources bn
-//     lexicon (CC BY 4.0, Google) -- attribution in NOTICE;
-//     word = first TSV column.
-//   * data/bn_50k.txt         hermitdave/FrequencyWords bn
-//     (CC BY-SA 4.0) -- used ONLY for frequency tiers in
-//     src/weights_data.blood; its words are ordinary Bangla
-//     words also present in the lists above / union, and no
-//     count data is stored in this file.
-//   * the original 184 Okhor roots from src/dictionary.blood.
-// Words are NFC-normalised with nukta composition, junk-filtered
-// (non-Bangla chars, no letter, >24 codepoints) and deduplicated.
-// Full per-source counts and checksums: data/README.md + NOTICE.
-//
-// Representation: words in codepoint order, bucketed by first
-// codepoint; each bucket is one blob of newline-terminated words
-// with a block-offset index every {BLOCK} words. The reverse
-// index stores "rev|NNNNNN" entries (rev = bangla_to_phonetic,
-// NNNNNN = global word index) bucketed by first rev byte, same
-// block scheme. Accessors live in src/dictionary.blood.
-
-'''
-    weights_header = f'''namespace okhor
-
-// GENERATED by tools/generate_dictionary.py -- do not edit by hand.
-// Rebuild: python3 tools/generate_dictionary.py
-//
-// LICENSE FENCING: the tier digits in this file are derived from
-// hermitdave/FrequencyWords bn_50k.txt (2018, OPUS
-// OpenSubtitles), which is CC BY-SA 4.0. Only this file's data
-// is CC BY-SA 4.0; the rest of Okhor is MIT (see NOTICE).
-// Attribution: Hermit Dave / OPUS OpenSubtitles contributors;
-// counts mapped to log-scale tiers 0-9 (see tools/).
-//
-// One digit char per dictionary word, aligned with the buckets
-// in src/dict_data.blood: WEIGHT_BLOBS[b][i] is the tier of the
-// i-th word of Bangla bucket b. Tier 9 = original Okhor roots
-// and the most frequent bn_50k words; 0 is unused by the
-// generator; words absent from bn_50k sit at tiers 2-3.
+    dict_header = f'''/// GENERATED by tools/generate_dictionary.py -- do not edit by hand.
+/// Rebuild: python3 tools/generate_dictionary.py
+///
+/// The full Okhor dictionary (v0.5.0): {n} unique Bangla words
+/// unioned from every available permissively-licensed source:
+///   * data/upodesh-words.txt  OpenBangla/upodesh (MIT,
+///     Copyright 2025 OpenBangla) -- see data/upodesh-LICENSE.
+///   * data/google-lexicon.tsv google/language-resources bn
+///     lexicon (CC BY 4.0, Google) -- attribution in NOTICE;
+///     word = first TSV column.
+///   * data/bn_50k.txt         hermitdave/FrequencyWords bn
+///     (CC BY-SA 4.0) -- used ONLY for frequency tiers in
+///     src/data/weights_data.blood; its words are ordinary Bangla
+///     words also present in the lists above / union, and no
+///     count data is stored in this file.
+///   * the original 184 Okhor roots from src/lexicon/lexicon.blood.
+/// Words are NFC-normalised with nukta composition, junk-filtered
+/// (non-Bangla chars, no letter, >24 codepoints) and deduplicated.
+/// Full per-source counts and checksums: data/README.md + NOTICE.
+///
+/// Representation: words in codepoint order, bucketed by first
+/// codepoint; each bucket is one blob of newline-terminated words
+/// with a block-offset index every {BLOCK} words. The reverse
+/// index stores "rev|NNNNNN" entries (rev = bangla_to_phonetic,
+/// NNNNNN = global word index) bucketed by first rev byte, same
+/// block scheme. Blob strings live in the size-packed group
+/// files beside this facade (dict_blob_NN / rev_blob_NN);
+/// accessors live in src/lexicon/lexicon.blood.
+namespace okhor
 
 '''
-    with open(f"{args.src_dir}/dict_data.blood", "w", encoding="utf-8") as f:
+    weights_header = f'''/// GENERATED by tools/generate_dictionary.py -- do not edit by hand.
+/// Rebuild: python3 tools/generate_dictionary.py
+///
+/// LICENSE FENCING: the tier digits in this file (and in its
+/// weight_blob_NN group files) are derived from
+/// hermitdave/FrequencyWords bn_50k.txt (2018, OPUS
+/// OpenSubtitles), which is CC BY-SA 4.0. Only this data is
+/// CC BY-SA 4.0; the rest of Okhor is MIT (see NOTICE).
+/// Attribution: Hermit Dave / OPUS OpenSubtitles contributors;
+/// counts mapped to log-scale tiers 0-9 (see tools/).
+///
+/// One digit char per dictionary word, aligned with the buckets
+/// in src/data/dict_data.blood: WEIGHT_BLOBS[b][i] is the tier of the
+/// i-th word of Bangla bucket b. Tier 9 = original Okhor roots
+/// and the most frequent bn_50k words; 0 is unused by the
+/// generator; words absent from bn_50k sit at tiers 2-3.
+namespace okhor
+
+'''
+    import os as _os
+    data_dir = _os.path.join(args.src_dir, "data")
+    _os.makedirs(data_dir, exist_ok=True)
+    dict_group_header = [
+        "GENERATED by tools/generate_dictionary.py -- do not edit by hand.",
+        "Rebuild: python3 tools/generate_dictionary.py",
+        "",
+    ]
+    weight_group_header = dict_group_header + [
+        "LICENSE FENCING: these tier digits are CC BY-SA 4.0 data",
+        "(hermitdave/FrequencyWords bn_50k; see weights_data.blood + NOTICE).",
+        "",
+    ]
+    with open(f"{data_dir}/dict_data.blood", "w", encoding="utf-8") as f:
         f.write(dict_header)
-        emit_blob_array(f, "DICT_BLOBS", bangla_blobs)
+        emit_grouped_blobs(data_dir, f, "DICT_BLOBS", "DICT_BLOB",
+                           "dict_blob", bangla_blobs,
+                           dict_group_header + [
+                               f"DICT_BLOB buckets are packed here in order;",
+                               f"see dict_data.blood for the index arrays.",
+                               "",
+                           ])
         emit_u64_array(f, "DICT_FIRST_CP", first_cps)
         emit_u64_array(f, "DICT_BUCKET_START", bucket_start)
         emit_u64_array(f, "DICT_BLOCK_OFFSETS", block_offsets)
         emit_u64_array(f, "DICT_BUCKET_BLOCK_START", bucket_block_start)
-        emit_blob_array(f, "REV_BLOBS", rev_blobs)
+        emit_grouped_blobs(data_dir, f, "REV_BLOBS", "REV_BLOB",
+                           "rev_blob", rev_blobs,
+                           dict_group_header + [
+                               f"REV_BLOB buckets are packed here in order;",
+                               f"see dict_data.blood for the index arrays.",
+                               "",
+                           ])
         emit_u64_array(f, "REV_FIRST_BYTE", rev_first_bytes)
         emit_u64_array(f, "REV_BUCKET_START", rev_bucket_start)
         emit_u64_array(f, "REV_BLOCK_OFFSETS", rev_block_offsets)
@@ -500,9 +585,11 @@ def main():
         f.write(f"priv const REV_COUNT: u64 = {rev_bucket_start[-1]}\n\n")
         orig_globals = sorted(index_of[w] for w in orig if w in index_of)
         emit_u64_array(f, "DICT_ORIG_GLOBALS", orig_globals)
-    with open(f"{args.src_dir}/weights_data.blood", "w", encoding="utf-8") as f:
+    with open(f"{data_dir}/weights_data.blood", "w", encoding="utf-8") as f:
         f.write(weights_header)
-        emit_blob_array(f, "WEIGHT_BLOBS", weight_blobs)
+        emit_grouped_blobs(data_dir, f, "WEIGHT_BLOBS", "WEIGHT_BLOB",
+                           "weight_blob", weight_blobs,
+                           weight_group_header)
 
     tier_counts = collections.Counter(tiers[w] for w in words)
     report = {

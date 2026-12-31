@@ -1,6 +1,6 @@
 # Contributing to Okhor
 
-Okhor is a published Blood package (0.2.0 on GitHub and in
+Okhor is a published Blood package (0.5.0 on GitHub and in
 the blood.supply registry). Contributions are welcome under
 the rules below — they exist mainly to keep the package
 clean-room and honestly tested.
@@ -69,7 +69,41 @@ $B check        # must pass
 $B lint         # must report 0 findings
 $B test         # all tests must pass
 $B run okhor.examples.demo
+$B run okhor.examples.probe
+python3 tools/generate_dictionary.py   # regen must be diff-clean
+git diff --exit-code -- src/data data  # generator idempotence
 ```
+
+## Architecture rules (0.5.0)
+
+- **Layers, one-way only:** `session` > `scheme` /
+  `layouts` / `ranker` / `bijoy` > `lexicon` > `data`
+  (generated facades + blob groups). A lower layer never
+  calls a higher one; each file's `///` header states
+  its layer. See `docs/ARCHITECTURE.md`.
+- **Visibility:** `pub` only for the documented API;
+  helpers are `priv fn`; handle structs (`Session`,
+  `UserDict`, `Autocorrect`, `CustomLayout`) keep `priv`
+  fields behind constructors. Never leave new helpers bare.
+- **Generated data:** files under `src/data/` are owned
+  by `tools/generate_dictionary.py` /
+  `tools/generate_bijoy.py` — never edit by hand; change
+  the raw inputs in `data/` (with licences) or the
+  generator, regen, and verify byte-idempotence.
+- **Tests:** add cases to the per-layer file under
+  `tests/` (`scheme_tests`, `lexicon_tests`,
+  `ranker_tests`, `layouts_tests`, `session_tests`,
+  `userdict_tests`, `bijoy_tests`), keeping existing
+  test titles stable — they are the golden-corpus lock.
+- **Manifest:** do not add an explicit `src:` field to
+  `package.blood` — Blood 0.0.27 then refuses
+  `blood bench benches/okhor_bench_tests.blood`
+  (verified in the 0.5.0 pass).
+- **Behaviour changes are releases:** any output change
+  needs a golden A/B (transliterate/transliterate_raw
+  byte-identity + suggest top-1 diff listed in the
+  CHANGELOG) and bench `--compare` against the previous
+  release's saved baseline.
 
 - New public API must be exercised by `examples/demo.blood`
   or it will (correctly) trip the `unwired_export` lint.

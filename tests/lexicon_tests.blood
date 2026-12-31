@@ -1,0 +1,147 @@
+/// Tests for the lexicon layer (`src/lexicon/lexicon.blood` +
+/// `src/lexicon/userdict.blood` autocorrect tables): the
+/// 184 roots, 142 autocorrect entries, indexed lookups,
+/// morphology by suffix stripping/joining, and the full
+/// 213,849-word union dictionary accessors.
+namespace okhor.tests
+
+test "autocorrect dictionary" {
+    assert okhor.transliterate("facebook") == "ফেসবুক"
+    assert okhor.transliterate("Facebook") == "ফেসবুক"
+    assert okhor.transliterate("download") == "ডাউনলোড"
+    assert okhor.transliterate("computer") == "কম্পিউটার"
+    assert okhor.transliterate("internet") == "ইন্টারনেট"
+    assert okhor.transliterate("mobile") == "মোবাইল"
+    assert okhor.transliterate("software") == "সফটওয়্যার"
+    assert okhor.transliterate("cha") == "চা"
+    assert okhor.transliterate("chand") == "চাঁদ"
+    assert okhor.transliterate("jodi") == "যদি"
+    assert okhor.transliterate_raw("zodi") == "যদি"
+    assert okhor.autocorrect_word("facebook").is_some()
+    assert okhor.autocorrect_word("zzzz").is_none()
+    assert okhor.autocorrect_entries().len() >= 100
+    // Raw scheme stays available and dictionary-free.
+    assert okhor.transliterate_raw("dhonnobad") == "ধন্নবাদ"
+    assert okhor.transliterate_raw("facebook") == "ফাচেবুক"
+}
+
+test "user autocorrect rules" {
+    let rules = okhor.autocorrect_new()
+    // User rule wins over the built-in okhor entry (now that
+    // "okhor" -> অক্ষর is built in, a plain অক্ষর value would
+    // not prove the user rule applied).
+    okhor.autocorrect_add(mut rules, "okhor", "অক্ষর!")
+    okhor.autocorrect_add(mut rules, "ami", "আমি!")
+    assert okhor.transliterate_with("ami okhor", rules) == "আমি! অক্ষর!"
+    // Replacing an entry does not duplicate it.
+    okhor.autocorrect_add(mut rules, "ami", "আমি")
+    assert okhor.transliterate_with("ami", rules) == "আমি"
+    // Built-in table still applies for other words.
+    assert okhor.transliterate_with("facebook", rules) == "ফেসবুক"
+}
+
+test "indexed lookups exhaustive" {
+    // Binary search must find every entry (proves the sorted
+    // index order matches Blood string ordering).
+    let entries = okhor.autocorrect_entries()
+    for i in 0..entries.len() {
+        assert (okhor.autocorrect_word(entries[i].0) ?? "") == entries[i].1
+    }
+    let words = okhor.dictionary_words()
+    for i in 0..words.len() {
+        assert okhor.is_in_dictionary(words[i])
+    }
+    assert !okhor.is_in_dictionary("বাংল")
+    assert !okhor.is_in_dictionary("zzzz")
+    assert okhor.autocorrect_word("zzzz").is_none()
+}
+
+test "morphology roots plus suffixes" {
+    // Roots built from the engine/dictionary itself so nukta
+    // codepoints (ড় U+09DC precomposed) match WORDS exactly.
+    let bari = okhor.transliterate_raw("baRi")
+    assert bari == okhor.dictionary_words()[24]
+    let barite = bari.clone()
+    barite.push("তে")
+    assert okhor.is_in_dictionary(barite)
+    let manush = "মানুষ"
+    let manushgulo = manush
+    manushgulo.push("গুলো")
+    assert okhor.is_in_dictionary(manushgulo)
+    let manushguloke = manushgulo.clone()
+    manushguloke.push("কে")
+    assert okhor.is_in_dictionary(manushguloke)
+    assert okhor.is_in_dictionary("বাংলার")
+    assert okhor.is_in_dictionary("বইগুলো")
+    assert okhor.is_in_dictionary("মানুষের")
+    assert !okhor.is_in_dictionary("বাংলাx")
+    assert okhor.spell_suggestions(barite).len() == 0
+    let c1 = okhor.candidates("manuShg")
+    let found1 = false
+    for i in 0..c1.len() {
+        if c1[i].0 == manushgulo { found1 = true }
+    }
+    assert found1
+    let c2 = okhor.candidates("baRit")
+    let found2 = false
+    for i in 0..c2.len() {
+        if c2[i].0 == barite { found2 = true }
+    }
+    assert found2
+}
+
+test "suffix junctions and compound stems" {
+    // Expected forms built from the engine itself so
+    // codepoints (য়, ং) match exactly.
+    let mayer = okhor.transliterate_raw("mayer")
+    assert okhor.is_in_dictionary(mayer)
+    assert okhor.spell_suggestions(mayer).len() == 0
+    let manush = okhor.transliterate("manush")
+    let manushgulo = manush.clone()
+    manushgulo.push("গুলো")
+    assert okhor.transliterate("manushgulo") == manushgulo
+    let c = okhor.candidates("manushgulo")
+    assert c[0].0 == manushgulo
+    assert c[0].1 > 90000
+    let shob = okhor.transliterate("shob")
+    let shober = shob.clone()
+    shober.push("ের")
+    assert okhor.transliterate("shober") == shober
+    assert okhor.is_in_dictionary(shober)
+    let manushke = manush.clone()
+    manushke.push("কে")
+    assert okhor.transliterate("manushke") == manushke
+    let mayer_joined = okhor.transliterate_raw("ma")
+    mayer_joined.push("য়")
+    mayer_joined.push("ের")
+    assert okhor.candidates("mayer")[0].0 == mayer_joined
+    assert okhor.is_in_dictionary(mayer_joined)
+    // join_suffix junctions, exercised through recognition:
+    // a ৎ-final root is not built in, but stem variants must
+    // not break existing recognition.
+    assert okhor.is_in_dictionary("মানুষের")
+    assert okhor.is_in_dictionary("বাংলার")
+}
+
+test "full dictionary union" {
+    // 213,849 unique words: upodesh + Google lexicon +
+    // bn_50k + the original 184 (see data/README.md).
+    assert okhor.dictionary_count() == 213849
+    assert okhor.dictionary_words().len() == 184
+    assert (okhor.dictionary_word_at(0) ?? "") == "অ"
+    assert okhor.dictionary_word_at(213849).is_none()
+    assert okhor.dictionary_page(0, 2).len() == 2
+    assert okhor.dictionary_page(213848, 50).len() == 1
+    assert okhor.dictionary_page(999999999, 5).len() == 0
+    // Words only in the big sources are now recognised.
+    assert okhor.is_in_dictionary("অভিধান")
+    assert okhor.is_in_dictionary("সরকার")
+    assert !okhor.is_in_dictionary("জেলম")
+    // Decomposed nukta input (য + ়) matches composed data.
+    assert okhor.is_in_dictionary("সময়")
+    // Frequency tiers: original roots are tier 9.
+    assert (okhor.dictionary_tier("আমি") ?? 99) == 9
+    assert (okhor.dictionary_tier("বাংলা") ?? 99) == 9
+    assert okhor.dictionary_tier("অভিধান").is_some()
+    assert okhor.dictionary_tier("জেলম").is_none()
+}

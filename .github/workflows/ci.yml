@@ -18,3 +18,9 @@ jobs:
       - run: blood lint
       - run: blood test
       - run: blood run okhor.examples.demo
+      - run: blood run okhor.examples.probe
+      # Generator ownership: regenerating the dictionary from the
+      # committed raw inputs must reproduce the committed generated
+      # files byte-for-byte (tools/generate_dictionary.py reads
+      # data/ + the WORDS/WORD_REV tables in src/lexicon/lexicon.blood).
+      - run: python3 tools/generate_dictionary.py && git diff --exit-code -- src/data data

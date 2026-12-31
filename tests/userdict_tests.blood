@@ -1,0 +1,91 @@
+/// Tests for the learned user dictionary
+/// (`src/lexicon/userdict.blood`): learning with counts,
+/// TSV export/import, learned-aware ranking/transliteration/
+/// spell-check, and user autocorrect text IO.
+namespace okhor.tests
+
+test "userdict learn and candidate preference" {
+    let dict = okhor.userdict_new()
+    // Empty dict: candidates_with is exactly candidates.
+    let plain = okhor.candidates("bhalo")
+    let with_empty = okhor.candidates_with("bhalo", dict)
+    assert with_empty.len() == plain.len()
+    assert with_empty[0].0 == plain[0].0
+    assert with_empty[0].1 == plain[0].1
+    // A learned pair round-trips through transliterate_user
+    // and outranks every built-in band in candidates_with.
+    okhor.userdict_learn(mut dict, "amargram", "আমারগ্রাম")
+    assert okhor.userdict_count(dict, "amargram", "আমারগ্রাম") == 1
+    assert okhor.transliterate_user("amargram", dict) == "আমারগ্রাম"
+    let ranked = okhor.candidates_with("amargram", dict)
+    assert ranked[0].0 == "আমারগ্রাম"
+    assert ranked[0].1 == 110010
+    assert okhor.suggest_with("amargram", dict)[0] == "আমারগ্রাম"
+    // While typing a prefix of it, the learned word is offered.
+    assert okhor.suggest_with("amargr", dict).contains("আমারগ্রাম")
+    // Frequency wins competing outcomes for one typed word,
+    // and learned words beat the built-in table (dhaka ঢাকা).
+    okhor.userdict_learn(mut dict, "dhaka", "ঢাকা")
+    okhor.userdict_learn(mut dict, "dhaka", "ধাকা")
+    okhor.userdict_learn(mut dict, "dhaka", "ধাকা")
+    okhor.userdict_learn(mut dict, "dhaka", "ধাকা")
+    assert okhor.userdict_count(dict, "dhaka", "ধাকা") == 3
+    assert okhor.transliterate_user("dhaka", dict) == "ধাকা"
+    assert okhor.transliterate("dhaka") == "ঢাকা"
+    // Forget removes every outcome for a typed word.
+    assert okhor.userdict_forget(mut dict, "dhaka") == 2
+    assert okhor.userdict_count(dict, "dhaka", "ধাকা") == 0
+    assert okhor.transliterate_user("dhaka", dict) == "ঢাকা"
+    assert okhor.userdict_len(dict) == 1
+    assert okhor.userdict_entries(dict)[0].0 == "amargram"
+}
+
+test "userdict export import" {
+    let dict = okhor.userdict_new()
+    okhor.userdict_learn(mut dict, "ami", "আমি")
+    okhor.userdict_learn(mut dict, "ami", "আমি")
+    okhor.userdict_learn(mut dict, "dhaka", "ঢাকা")
+    let text = okhor.userdict_export(dict)
+    assert text == "ami\tআমি\t2\ndhaka\tঢাকা\t1\n"
+    let back = okhor.userdict_import(text)
+    assert okhor.userdict_len(back) == 2
+    assert okhor.userdict_count(back, "ami", "আমি") == 2
+    assert okhor.transliterate_user("ami", back) == "আমি"
+    // Comments, blanks and malformed lines are skipped;
+    // a missing count defaults to 1.
+    let messy = okhor.userdict_import("# note\n\nbadline\nami\tআমি\t3\nsingle\nx\t\n")
+    assert okhor.userdict_len(messy) == 1
+    assert okhor.userdict_count(messy, "ami", "আমি") == 3
+    assert okhor.userdict_export(okhor.userdict_new()) == ""
+}
+
+test "userdict spellcheck integration" {
+    let dict = okhor.userdict_new()
+    okhor.userdict_learn(mut dict, "zelam", "জেলাম")
+    assert okhor.is_in_dictionary_with("জেলাম", dict)
+    assert okhor.spell_suggestions_with("জেলাম", dict).len() == 0
+    // Near miss of a learned word suggests the learned word.
+    // (v0.4.0: জেলা is now a genuine full-dictionary word, so
+    // the near miss uses জেলম, which is in no source list.)
+    let fixes = okhor.spell_suggestions_with("জেলম", dict)
+    assert fixes.contains("জেলাম")
+    // Built-in behaviour unchanged for dict-known words.
+    assert okhor.spell_suggestions_with("বাংলা", dict).len() == 0
+    assert okhor.is_in_dictionary_with("বাংলা", dict)
+}
+
+test "autocorrect text export import" {
+    let rules = okhor.autocorrect_new()
+    okhor.autocorrect_add(mut rules, "ami", "আমি!")
+    okhor.autocorrect_add(mut rules, "dhaka", "ঢাকা!")
+    assert okhor.autocorrect_user_entries(rules).len() == 2
+    let text = okhor.autocorrect_export(rules)
+    assert text == "ami\tআমি!\ndhaka\tঢাকা!\n"
+    let back = okhor.autocorrect_import(text)
+    assert okhor.transliterate_with("ami dhaka", back) == "আমি! ঢাকা!"
+    // Space-separated lines (autodict.dct style) and
+    // comments/malformed lines are handled.
+    let spacey = okhor.autocorrect_import("# c\nami আমি!\n\nbadline\ndhaka ঢাকা!\n")
+    assert okhor.transliterate_with("ami dhaka", spacey) == "আমি! ঢাকা!"
+    assert okhor.autocorrect_user_entries(back).len() == 2
+}
