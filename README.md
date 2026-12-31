@@ -25,7 +25,7 @@ source code or dictionary/data files were copied from
 Avro Keyboard (MPL-2.0) or OpenBangla Keyboard (GPL-3.0);
 see `NOTICE` and `docs/ANALYSIS.md`.
 
-**Status: published 0.3.0.** Okhor is available on
+**Status: published 0.4.0.** Okhor is available on
 [GitHub](https://github.com/Zul-Qarnain/blood-okhor) and in
 the [blood.supply](https://blood.supply/registry/#/zul-qarnain/okhor)
 registry (see *Install* below).
@@ -34,19 +34,23 @@ registry (see *Install* below).
 pure Blood conversion logic with no OS IME app shell yet
 (no IBus/TSF shell, GUI, or layout editor; see
 `docs/ROADMAP.md`), and the embedded dictionary is small
-(184 words; 142 autocorrect entries; root+suffix morphology
-recognises more forms by rule — see ARCHITECTURE). Since
-0.3.0 users can teach missing words via the learned
-`UserDict`, and layout files in Avro v5 format can be
-imported as editable custom layouts. Unicode <-> Bijoy
-conversion is not included yet either.
+(213,849-word union of upodesh + Google lexicon + bn_50k +
+the original 184 roots, generated into a compact blob index —
+see *Suggestions, dictionary, spell-check* below). Spell
+search over the full dictionary is bucketed by first letter
+(dictionary words whose first letter is itself mistyped are
+found only among the original 184 roots). Bijoy conversion
+has documented limits (joiners dropped, the forward
+স্তু-family loss). Since 0.3.0 users can teach missing words
+via the learned `UserDict`, and layout files in Avro v5 format
+can be imported as editable custom layouts.
 
 ## Install
 
 From GitHub:
 
 ```sh
-blood pkg add github:Zul-Qarnain/blood-okhor@v0.3.0 --name okhor
+blood pkg add github:Zul-Qarnain/blood-okhor@v0.4.0 --name okhor
 ```
 
 Or from the [blood.supply registry](https://blood.supply/registry/#/zul-qarnain/okhor):
@@ -88,7 +92,7 @@ A second, larger probe of edge cases lives in
 
 ## API
 
-Namespace `okhor`, version `0.3.0` (`okhor.version()`).
+Namespace `okhor`, version `0.4.0` (`okhor.version()`).
 
 ### Avro Phonetic — English -> Bangla
 
@@ -158,17 +162,29 @@ shift+AltGr.
   with scores (at most 16; see `docs/ARCHITECTURE.md` for
   the score bands). Dictionary hints are ranked by
   hand-set frequency weights.
-- `dictionary_words() -> Vec<str>` — the embedded 184-word
-  original common-word list (roots).
+- `dictionary_words() -> Vec<str>` — the original 184-word
+  common-word list (roots), unchanged since 0.1.
+- `dictionary_count()`, `dictionary_word_at(i)`,
+  `dictionary_page(start, n)`, `dictionary_tier(word)` — the
+  full v0.4.0 union dictionary (213,849 words in sorted
+  order; tier 0-9 from bn_50k log-frequency, roots are 9).
 - `is_in_dictionary(word)`, `spell_suggestions(word)` —
   edit-distance spell help (empty when the word is known).
   `is_in_dictionary` also recognises a root plus common
   suffixes (গুলো, দের, কে, তে, ের, র, থেকে...), and
   `candidates` generates such forms while typing.
 
-The embedded list is deliberately small and original; a
-large corpus needs a permissively licensed word list, not a
-copied one (roadmap).
+Since 0.4.0 the dictionary behind `is_in_dictionary`,
+`candidates`/`suggest` and `spell_suggestions` is the union
+of every permissively licensed source available: upodesh
+words (MIT), the Google bn lexicon (CC BY 4.0) and bn_50k
+frequency words (CC BY-SA 4.0, words only — the frequency
+tiers derived from its counts live in their own fenced file,
+`src/weights_data.blood`; see NOTICE and data/README.md for
+per-source licenses, counts and regeneration). Original-root
+bands/scores are unchanged; new full-dictionary words rank by
+frequency tier inside their bands (exact reverse-phonetic
+matches 93000 + 10*tier, prefix matches 70000 + 200*tier).
 
 ### Learned user dictionary (0.3.0)
 
@@ -216,8 +232,21 @@ autocorrect-produced words recognised as dictionary roots
   আমি -> `ami`, অক্ষর -> `okkhor`, কৃষ্ণ -> `krriShNo`.
   Meant for search keys/suggestions; dictionary-dependent
   words may not round-trip through `transliterate_raw`.
-  Unicode <-> Bijoy conversion is **not** included yet
-  (roadmap: only with a clean factual basic mapping).
+### Bijoy (legacy) conversion (0.4.0)
+
+- `unicode_to_bijoy(s)` — Bangla Unicode -> Bijoy 2000
+  encoding as Unicode codepoints of the legacy bytes:
+  `unicode_to_bijoy("বাংলা আমার ভাষা।")` is
+  `"evsjv Avgvi fvlv|"`.
+- `bijoy_to_unicode(s)` — the inverse parser:
+  `bijoy_to_unicode("evsjv Avgvi fvlv|")` is
+  `"বাংলা আমার ভাষা।"`. Round-trips the table-covered
+  clusters; documented limits are in `src/bijoy.blood`
+  (joiners dropped; `|`/`\`/ASCII digits read back as
+  ।/॥/Bangla digits; the reference forward loss for
+  ত-final conjunct + ু beyond স্তু/ন্তু). The conversion
+  table data is reused under MIT from OpenBangla/poriborton
+  (see NOTICE); the Blood code around it is original.
 
 ### Incremental IME sessions (0.2.0)
 

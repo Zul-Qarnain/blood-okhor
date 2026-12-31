@@ -287,7 +287,7 @@ test "digits and helpers" {
     assert okhor.to_ascii_digits("সাল ২০২৬") == "সাল 2026"
     assert okhor.contains_bangla("ami আমি")
     assert !okhor.contains_bangla("ami")
-    assert okhor.version() == "0.3.0"
+    assert okhor.version() == "0.4.0"
     assert okhor.phonetic_scheme().len() >= 50
 }
 
@@ -804,7 +804,9 @@ test "userdict spellcheck integration" {
     assert okhor.is_in_dictionary_with("জেলাম", dict)
     assert okhor.spell_suggestions_with("জেলাম", dict).len() == 0
     // Near miss of a learned word suggests the learned word.
-    let fixes = okhor.spell_suggestions_with("জেলা", dict)
+    // (v0.4.0: জেলা is now a genuine full-dictionary word, so
+    // the near miss uses জেলম, which is in no source list.)
+    let fixes = okhor.spell_suggestions_with("জেলম", dict)
     assert fixes.contains("জেলাম")
     // Built-in behaviour unchanged for dict-known words.
     assert okhor.spell_suggestions_with("বাংলা", dict).len() == 0
@@ -1001,4 +1003,153 @@ test "session candidate commit word backspace and learn" {
     let s5 = okhor.session_new()
     okhor.session_feed(mut s5, "amargram")
     assert okhor.session_candidates_with(s5, dict)[0] == committed
+}
+
+// Bijoy conversion (v0.4.0): forward vectors adapted from
+// OpenBangla/poriborton's MIT test-suite expectations (see
+// NOTICE); the Blood implementation is original Okhor code.
+test "bijoy unicode to bijoy" {
+    assert okhor.unicode_to_bijoy("বিজয় ২০০০") == "weRq 2000"
+    assert okhor.unicode_to_bijoy("কতল") == "KZj"
+    assert okhor.unicode_to_bijoy("সুতরাং") == "myZivs"
+    assert okhor.unicode_to_bijoy("চাঁদ") == "Pvu`"
+    assert okhor.unicode_to_bijoy("দুঃখ") == "`ytL"
+    assert okhor.unicode_to_bijoy("অর্ক") == "AK©"
+    assert okhor.unicode_to_bijoy("কিংকর্তব্যবিমূঢ়") == "wKsKZ©e¨weg~p"
+    assert okhor.unicode_to_bijoy("ংঃঅআইঈউঊঋএঐওঔকখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহঢ়ড়য়য") == "stAAvBCDEFGHIJKLMNOPQRSTUVWXYZ_`abcdefghijklmnpoqh"
+    assert okhor.unicode_to_bijoy("০১২৩৪৫৬৭৮৯৳।॥") == "0123456789$|\\"
+    assert okhor.unicode_to_bijoy("বাংলা আমার ভাষা। আমি বাংলায় দেখি স্বপ্ন!") == "evsjv Avgvi fvlv| Avwg evsjvq †`wL ¯^cœ!"
+    assert okhor.unicode_to_bijoy("কুহেলিকা") == "Kz‡nwjKv"
+    assert okhor.unicode_to_bijoy("কূকেকৈকী") == "K‚‡K‰KKx"
+    assert okhor.unicode_to_bijoy("কি") == "wK"
+    assert okhor.unicode_to_bijoy("কীট") == "KxU"
+    assert okhor.unicode_to_bijoy("কে") == "†K"
+    assert okhor.unicode_to_bijoy("স্পেক") == "†¯cK"
+    assert okhor.unicode_to_bijoy("কৈ") == "ˆK"
+    assert okhor.unicode_to_bijoy("কো") == "†Kv"
+    assert okhor.unicode_to_bijoy("কৌ") == "†KŠ"
+    assert okhor.unicode_to_bijoy("রু") == "i“"
+    assert okhor.unicode_to_bijoy("নু") == "by"
+    assert okhor.unicode_to_bijoy("ণু") == "Yy"
+    assert okhor.unicode_to_bijoy("ড়ু") == "o–"
+    assert okhor.unicode_to_bijoy("কু") == "Kz"
+    assert okhor.unicode_to_bijoy("গু") == "¸"
+    assert okhor.unicode_to_bijoy("শু") == "ï"
+    assert okhor.unicode_to_bijoy("হু") == "û"
+    assert okhor.unicode_to_bijoy("ষু") == "ly"
+    assert okhor.unicode_to_bijoy("ক্ষু") == "¶z"
+    assert okhor.unicode_to_bijoy("রূ") == "iƒ"
+    assert okhor.unicode_to_bijoy("ণূ") == "Y~"
+    assert okhor.unicode_to_bijoy("কূ") == "K‚"
+    assert okhor.unicode_to_bijoy("ষূ") == "l~"
+    assert okhor.unicode_to_bijoy("হৃ") == "ü"
+    assert okhor.unicode_to_bijoy("রৃ") == "i„"
+    assert okhor.unicode_to_bijoy("কৃ") == "K…"
+    assert okhor.unicode_to_bijoy("ন্ত্র্য") == "š¿¨"
+    assert okhor.unicode_to_bijoy("অল্প") == "Aí"
+    assert okhor.unicode_to_bijoy("বক্স") == "e·"
+    assert okhor.unicode_to_bijoy("সংখ্যা") == "msL¨v"
+    assert okhor.unicode_to_bijoy("উৎস") == "Drm"
+    assert okhor.unicode_to_bijoy("বিদ্যুৎ") == "we`¨yr"
+    assert okhor.unicode_to_bijoy("কিন্তু") == "wKš‘"
+    assert okhor.unicode_to_bijoy("আগন্তুক") == "AvMš‘K"
+    assert okhor.unicode_to_bijoy("স্প্‌ল") == "¯c&j"
+    assert okhor.unicode_to_bijoy("্") == "&"
+    assert okhor.unicode_to_bijoy("ক্") == "K&"
+    assert okhor.unicode_to_bijoy("কক্ষ্") == "K¶&"
+    assert okhor.unicode_to_bijoy("আক্কেল") == "Av‡°j"
+    assert okhor.unicode_to_bijoy("লক্ষ্মী") == "j²x"
+    assert okhor.unicode_to_bijoy("কর্ম") == "Kg©"
+    assert okhor.unicode_to_bijoy("বিশ্ব") == "wek¦"
+    assert okhor.unicode_to_bijoy("অনিন্দ্য") == "Awb›`¨"
+    assert okhor.unicode_to_bijoy("স্প্রিং") == "w¯cÖs"
+    assert okhor.unicode_to_bijoy("উজ্জ্বল") == "D¾¡j"
+    assert okhor.unicode_to_bijoy("ট্রেন") == "†Uªb"
+    assert okhor.unicode_to_bijoy("খড়্গ") == "Lÿ"
+    assert okhor.unicode_to_bijoy("দুর্জ্ঞেয়") == "`y‡Á©q"
+    assert okhor.unicode_to_bijoy("প্যান্ট") == "c¨v›U"
+    assert okhor.unicode_to_bijoy("কণ্ঠ্য") == "KÉ¨"
+    assert okhor.unicode_to_bijoy("অর্থ") == "A_©"
+    assert okhor.unicode_to_bijoy("বক্ত্র") == "e³«"
+    assert okhor.unicode_to_bijoy("স্বাতন্ত্র্য") == "¯^vZš¿¨"
+    assert okhor.unicode_to_bijoy("স্থাণ্বীশ্বর") == "¯’vY¡xk¦i"
+    assert okhor.unicode_to_bijoy("“আজো তার ফুলকলিদের ঘুম টুটেনি, তন্দ্রাতে বিলোল”") == "ÒAv‡Rv Zvi dzjKwj‡`i Nyg Uz‡Uwb, Z›`ªv‡Z we‡jvjÓ"
+}
+
+test "bijoy to unicode round trips" {
+    assert okhor.bijoy_to_unicode("weRq 2000") == "বিজয় ২০০০"
+    assert okhor.bijoy_to_unicode("evsjv Avgvi fvlv|") == "বাংলা আমার ভাষা।"
+    assert okhor.bijoy_to_unicode("KZj") == "কতল"
+    assert okhor.bijoy_to_unicode("myZivs") == "সুতরাং"
+    assert okhor.bijoy_to_unicode("Pvu`") == "চাঁদ"
+    assert okhor.bijoy_to_unicode("`ytL") == "দুঃখ"
+    assert okhor.bijoy_to_unicode("AK©") == "অর্ক"
+    assert okhor.bijoy_to_unicode("wKsKZ©e¨weg~p") == "কিংকর্তব্যবিমূঢ়"
+    assert okhor.bijoy_to_unicode("Kz‡nwjKv") == "কুহেলিকা"
+    assert okhor.bijoy_to_unicode("†Kv") == "কো"
+    assert okhor.bijoy_to_unicode("†KŠ") == "কৌ"
+    assert okhor.bijoy_to_unicode("i“") == "রু"
+    assert okhor.bijoy_to_unicode("¸") == "গু"
+    assert okhor.bijoy_to_unicode("ï") == "শু"
+    assert okhor.bijoy_to_unicode("û") == "হু"
+    assert okhor.bijoy_to_unicode("ü") == "হৃ"
+    assert okhor.bijoy_to_unicode("K…") == "কৃ"
+    assert okhor.bijoy_to_unicode("i„") == "রৃ"
+    assert okhor.bijoy_to_unicode("š¿¨") == "ন্ত্র্য"
+    assert okhor.bijoy_to_unicode("msL¨v") == "সংখ্যা"
+    assert okhor.bijoy_to_unicode("we`¨yr") == "বিদ্যুৎ"
+    assert okhor.bijoy_to_unicode("wKš‘") == "কিন্তু"
+    assert okhor.bijoy_to_unicode("¯c&j") == "স্প্‌ল"
+    assert okhor.bijoy_to_unicode("K&") == "ক্"
+    assert okhor.bijoy_to_unicode("K¶&") == "কক্ষ্"
+    assert okhor.bijoy_to_unicode("j²x") == "লক্ষ্মী"
+    assert okhor.bijoy_to_unicode("Kg©") == "কর্ম"
+    assert okhor.bijoy_to_unicode("wek¦") == "বিশ্ব"
+    assert okhor.bijoy_to_unicode("Awb›`¨") == "অনিন্দ্য"
+    assert okhor.bijoy_to_unicode("w¯cÖs") == "স্প্রিং"
+    assert okhor.bijoy_to_unicode("D¾¡j") == "উজ্জ্বল"
+    assert okhor.bijoy_to_unicode("†Uªb") == "ট্রেন"
+    assert okhor.bijoy_to_unicode("ÒAv‡Rv Zvi dzjKwj‡`i Nyg Uz‡Uwb, Z›`ªv‡Z we‡jvjÓ") == "“আজো তার ফুলকলিদের ঘুম টুটেনি, তন্দ্রাতে বিলোল”"
+    assert okhor.bijoy_to_unicode(okhor.unicode_to_bijoy("আমি বাংলায় দেখি স্বপ্ন")) == "আমি বাংলায় দেখি স্বপ্ন"
+    assert okhor.unicode_to_bijoy(okhor.bijoy_to_unicode("evsjv Avgvi fvlv| Avwg evsjvq †`wL ¯^cœ!")) == "evsjv Avgvi fvlv| Avwg evsjvq †`wL ¯^cœ!"
+}
+
+test "full dictionary union" {
+    // 213,849 unique words: upodesh + Google lexicon +
+    // bn_50k + the original 184 (see data/README.md).
+    assert okhor.dictionary_count() == 213849
+    assert okhor.dictionary_words().len() == 184
+    assert (okhor.dictionary_word_at(0) ?? "") == "অ"
+    assert okhor.dictionary_word_at(213849).is_none()
+    assert okhor.dictionary_page(0, 2).len() == 2
+    assert okhor.dictionary_page(213848, 50).len() == 1
+    assert okhor.dictionary_page(999999999, 5).len() == 0
+    // Words only in the big sources are now recognised.
+    assert okhor.is_in_dictionary("অভিধান")
+    assert okhor.is_in_dictionary("সরকার")
+    assert !okhor.is_in_dictionary("জেলম")
+    // Decomposed nukta input (য + ়) matches composed data.
+    assert okhor.is_in_dictionary("সময়")
+    // Frequency tiers: original roots are tier 9.
+    assert (okhor.dictionary_tier("আমি") ?? 99) == 9
+    assert (okhor.dictionary_tier("বাংলা") ?? 99) == 9
+    assert okhor.dictionary_tier("অভিধান").is_some()
+    assert okhor.dictionary_tier("জেলম").is_none()
+}
+
+test "full dictionary ranking and spell" {
+    // Common word ranks first ("ami" stays আমি, not আমই).
+    assert okhor.suggest("ami")[0] == "আমি"
+    assert okhor.candidates("ami")[0].0 == "আমি"
+    // Exact reverse-phonetic dictionary spelling beats the
+    // scheme guess (which drops the inherent vowel's ো):
+    // সোনা (tier 6), not সনা -- the raw scheme alone gives সনা.
+    assert okhor.suggest("sona")[0] == "সোনা"
+    assert okhor.candidates("sona")[0].1 >= 93000
+    // Spell search reaches non-original dictionary words.
+    let fixes = okhor.spell_suggestions("অভিধন")
+    assert fixes.contains("অভিধান")
+    assert okhor.spell_suggestions("অভিধান").len() == 0
+    // The raw scheme is unchanged by the bigger dictionary.
+    assert okhor.transliterate_raw("sona") == "সনা"
 }

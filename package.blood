@@ -5,7 +5,7 @@
 /// OpenBangla Keyboard; no code or data copied from either (see NOTICE).
 Package {
     name: "okhor"
-    version: "0.3.0"
+    version: "0.4.0"
     caps: []
     toolchain: "0.0.27"
 }

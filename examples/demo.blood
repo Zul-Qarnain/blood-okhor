@@ -42,6 +42,10 @@ pub fn main() {
     out.push("contains_bangla(বাংলা): ${okhor.contains_bangla("বাংলা")}\n")
     out.push("is_in_dictionary(বাংলা): ${okhor.is_in_dictionary("বাংলা")}\n")
     out.push("spell বাংল: ${okhor.spell_suggestions("বাংল")}\n")
+    out.push("dictionary_count: ${okhor.dictionary_count()}\n")
+    out.push("dictionary_word_at 0: ${okhor.dictionary_word_at(0) ?? "(none)"}\n")
+    out.push("dictionary_page 0/2: ${okhor.dictionary_page(0, 2)}\n")
+    out.push("dictionary_tier বাংলা: ${okhor.dictionary_tier("বাংলা") ?? 99}\n")
     out.push("\nReverse phonetic:\n")
     let rev = ["আমি", "বাংলা", "কেমন আছো", "অক্ষর", "ভালোবাসা",
         "ধন্যবাদ", "কৃষ্ণ", "ব্যবহার", "বিশ্ব", "কর্ম"]
@@ -52,6 +56,9 @@ pub fn main() {
     out.push("\nDigits:\n")
     out.push("to_bangla_digits 2026: ${okhor.to_bangla_digits("2026")}\n")
     out.push("to_ascii_digits ২০২৬: ${okhor.to_ascii_digits("২০২৬")}\n")
+    out.push("\nBijoy conversion:\n")
+    out.push("unicode_to_bijoy বাংলা: ${okhor.unicode_to_bijoy("বাংলা আমার ভাষা।")}\n")
+    out.push("bijoy_to_unicode evsjv: ${okhor.bijoy_to_unicode("evsjv Avgvi fvlv|")}\n")
     out.push("\nFixed layouts:\n")
     out.push("layout_names: ${okhor.layout_names()}\n")
     out.push("layout_key probhat a/0: ${okhor.layout_key("probhat", "a", 0)}\n")

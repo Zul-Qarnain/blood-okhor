@@ -6,11 +6,14 @@ description: Use Okhor, the pure-Blood Bangla input-method logic library (Avro P
 # Okhor
 
 Pure Blood 0.0.27 library, namespace `okhor`, `caps: []` (no
-IO/Env/Stdio). Published 0.3.0: `blood pkg add
-github:Zul-Qarnain/blood-okhor@v0.3.0 --name okhor` or
-`blood pkg add zul-qarnain/okhor`. MIT, clean-room
-(see `NOTICE`) — never copy code/data from Avro Keyboard or
-OpenBangla Keyboard into this package.
+IO/Env/Stdio). Published 0.4.0: `blood pkg add
+github:Zul-Qarnain/blood-okhor@v0.4.0 --name okhor` or
+`blood pkg add zul-qarnain/okhor`. MIT for the code (clean-room, see `NOTICE`) — never copy
+code/data from Avro Keyboard or OpenBangla Keyboard into
+this package. Dictionary/Bijoy data carries its own source
+licenses (NOTICE + data/README.md); regenerate with
+`python3 tools/generate_dictionary.py` /
+`tools/generate_bijoy.py`, never edit generated files.
 
 ## Core calls
 
@@ -30,7 +33,8 @@ OpenBangla Keyboard into this package.
 | Custom layout files | `okhor.layoutfile_parse(text) -> Option<CustomLayout>`, `convert_keys_custom(cs, keys)`, `session_new_custom(cs)` | Avro v5 format import; no layout data embedded |
 | Session candidate commit | `okhor.session_commit_candidate(mut s, idx)`, `session_commit_learn(mut s, mut d, idx)`, `session_backspace_word(mut s)`, `session_feed_altgr(mut s, key)` | commit chosen candidate; learn the pairing |
 | Grapheme-safe delete | `okhor.drop_last_grapheme(s)`, `okhor.last_grapheme_len(s)` | `drop_last_grapheme("কর্ম")` -> `ক` |
-| Spell help | `okhor.spell_suggestions(word)`, `okhor.is_in_dictionary(word)`, `okhor.dictionary_words()` | 184-word original list; `is_in_dictionary` also accepts root+suffix forms (বাড়িতে, মানুষগুলো) |
+| Spell help | `okhor.spell_suggestions(word)`, `okhor.is_in_dictionary(word)`, `okhor.dictionary_words()` | full 213,849-word union behind `is_in_dictionary`/`spell_suggestions` (spell is first-letter bucketed over the full set, exhaustive over the 184 roots); `dictionary_words()` still returns the 184 roots; `dictionary_count()`/`dictionary_word_at()`/`dictionary_page()`/`dictionary_tier()` expose the union |
+| Bijoy (legacy) conversion | `okhor.unicode_to_bijoy(s)`, `okhor.bijoy_to_unicode(s)` | `"বাংলা"` -> `"evsjv"` and back; documented limits in `src/bijoy.blood` |
 | Digits | `okhor.to_bangla_digits(s)` / `okhor.to_ascii_digits(s)` | `2026` <-> `২০২৬` |
 | Typing automation | `okhor.form_vowels/join_kars/fix_chandrabindu/fix_reph/normalize_typing(s)` | pure functions over Bangla text |
 
@@ -73,6 +77,7 @@ pin codepoints for nukta letters (ড় = U+09DC precomposed).
 
 ## Not implemented (roadmap)
 
-OS IME shell (IBus/TSF), GUI/layout editor, Avro layout-file
-v5 import, Unicode<->Bijoy, large dictionary. See
-`docs/ROADMAP.md` before promising any of these.
+OS IME shell (IBus/TSF), GUI/layout editor. See
+`docs/ROADMAP.md` before promising any of these. (Avro
+layout-file v5 import, Unicode<->Bijoy and the large
+licensed dictionary all landed by 0.4.0.)

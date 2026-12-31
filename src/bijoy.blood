@@ -1,0 +1,571 @@
+namespace okhor
+
+// Bijoy (2000) legacy encoding <-> Bangla Unicode conversion,
+// original Okhor Blood code built around the conversion DATA
+// table reused under MIT from OpenBangla/poriborton
+// (src/bijoy_data.blood; see NOTICE for the exact reuse).
+//
+// Bijoy is an ANSI-era single-byte encoding still found in
+// legacy Bangla documents: each Bangla cluster (consonant or
+// conjunct) maps to one to three legacy bytes, front-facing
+// kar signs (ি ে ৈ) are written BEFORE their consonant,
+// reph is a trailing byte (©), য-ফলা is a trailing byte (¨),
+// and a dangling hasanta is `&`. Text here uses the Unicode
+// codepoints of those legacy bytes (mostly U+0080..U+00FF),
+// the same representation poriborton uses in Rust strings.
+//
+// Forward (`unicode_to_bijoy`) case handling mirrors the
+// reference table's semantics: the গু/শু/হু/হৃ single-byte
+// specials, the স্তু-type ‘ (U+2018) special after a
+// ত-final conjunct, front-⩽/>⩽ kar glyph choice by
+// front-facing context, and u/uu/rri kar glyph variants by
+// the preceding cluster shape.
+//
+// Reverse (`bijoy_to_unicode`) is an original parser: it
+// reads front-kar bytes, longest-matches cluster bytes in
+// the reversed table, then applies back-kar / য-ফলা / reph /
+// hasanta suffix bytes to the pending syllable. Known limits
+// (documented, also in README):
+//   * ZWJ/ZWNJ are dropped (র‍্য and স্প্‌ল come back
+//     without the joiner; the & + following-cluster case
+//     re-inserts ZWNJ after the hasanta).
+//   * ASCII digits map back to Bangla digits and `|` / `\`
+//     to । / ॥ (in true Bijoy text those bytes mean the
+//     Bangla signs; a literal ASCII digit/pipe in the source
+//     is indistinguishable and converts the Bangla way).
+//   * ত-final conjunct + ু cases other than the স্তু/ন্তু
+//     specials (forward emits a bare ‘ and loses the
+//     cluster) cannot be reversed; forward output for those
+//     matches the reference implementation's loss.
+//   * Clusters absent from the 260-entry table are dropped
+//     by `unicode_to_bijoy` (reference behaviour) and are not
+//     recognised by `bijoy_to_unicode`.
+
+// ---- shared helpers ----
+
+fn bijoy_is_cons(cp: u64) -> bool {
+    // B_K..=B_H range used by the front-facing rule.
+    cp >= 0x0995 && cp <= 0x09B9
+}
+
+fn bijoy_is_vowel_or_kar(cp: u64) -> bool {
+    (cp >= 0x0985 && cp <= 0x0994) || (cp >= 0x09BE && cp <= 0x09CC)
+}
+
+// Front-facing test ported in spirit from poriborton's
+// utility rule: scanning back from the kar, a consonant
+// cluster with no earlier vowel/kar and no second loose
+// consonant faces the front.
+fn bijoy_front_facing(points: Vec<u64>, upto: u64) -> bool {
+    if upto == 0 { return true }
+    let enc_hasanta = false
+    let enc_cons = false
+    let i: u64 = upto
+    while i > 0 {
+        i = i - 1
+        let cp = points[i]
+        if cp == 0x09CD {
+            enc_hasanta = true
+            continue
+        }
+        if bijoy_is_cons(cp) {
+            if enc_cons && !enc_hasanta { return false }
+            enc_cons = true
+            enc_hasanta = false
+            continue
+        }
+        if cp == 32 || cp == 9 || cp == 10 || cp == 13 { break }
+        if bijoy_is_vowel_or_kar(cp) { return false }
+    }
+    true
+}
+
+fn bijoy_last_str(buf: Vec<u64>, n: u64) -> str {
+    if buf.len() < n { return "" }
+    str_of(buf, buf.len() - n, buf.len())
+}
+
+fn bijoy_base_line_right(cp: u64) -> bool {
+    cp == 0x0996 || cp == 0x0997 || cp == 0x0998 || cp == 0x09A8
+        || cp == 0x09A3 || cp == 0x09A5 || cp == 0x09A6 || cp == 0x09A7
+        || cp == 0x09AA || cp == 0x09AC || cp == 0x09AE || cp == 0x09AF
+        || cp == 0x09B0 || cp == 0x09B2 || cp == 0x09B6 || cp == 0x09B7
+        || cp == 0x09B8 || cp == 0x09B9 || cp == 0x09DF
+}
+
+fn bijoy_special_r_fola(s: str) -> bool {
+    s == "শ্র" || s == "দ্র" || s == "গ্র" || s == "ত্র" || s == "জ্র"
+        || s == "থ্র" || s == "ধ্র" || s == "প্র" || s == "ব্র"
+        || s == "ভ্র" || s == "ম্র" || s == "স্র" || s == "ন্দ্র"
+        || s == "ম্প্র" || s == "ষ্প্র" || s == "স্প্র"
+}
+
+fn bijoy_special_l(s: str) -> bool {
+    s == "গ্ল" || s == "প্ল" || s == "ব্ল" || s == "শ্ল" || s == "স্ল"
+}
+
+// ু-kar glyph by preceding cluster shape (output byte).
+fn bijoy_u_kar(buf: Vec<u64>) -> u64 {
+    if buf.len() == 1 && buf[0] == 0x09B0 { return 0x201C }
+    if buf.len() == 0 { return 0x7A }
+    let last1 = buf[buf.len() - 1]
+    if last1 == 0x09B0 {
+        if bijoy_special_r_fola(bijoy_last_str(buf, 3))
+            || bijoy_special_r_fola(bijoy_last_str(buf, 5)) {
+            return 0x201C
+        }
+        return 0x79
+    }
+    if last1 == 0x09B2 {
+        if bijoy_special_l(bijoy_last_str(buf, 3))
+            || bijoy_last_str(buf, 5) == "স্প্ল" {
+            return 0x201C
+        }
+        return 0x79
+    }
+    if last1 == 0x09A3 {
+        if bijoy_last_str(buf, 3) == "ষ্ণ" { return 0x7A }
+        return 0x79
+    }
+    if last1 == 0x09B7 {
+        if bijoy_last_str(buf, 3) == "ক্ষ" { return 0x7A }
+        return 0x79
+    }
+    if bijoy_base_line_right(last1) { return 0x79 }
+    if last1 == 0x09DC || last1 == 0x09DD { return 0x2013 }
+    0x7A
+}
+
+// ূ-kar glyph by preceding cluster shape.
+fn bijoy_uu_kar(buf: Vec<u64>) -> u64 {
+    if buf.len() == 1 && buf[0] == 0x09B0 { return 0x0192 }
+    if buf.len() == 0 { return 0x201A }
+    let last1 = buf[buf.len() - 1]
+    if last1 == 0x09B0 {
+        if bijoy_special_r_fola(bijoy_last_str(buf, 3))
+            || bijoy_special_r_fola(bijoy_last_str(buf, 5)) {
+            return 0x0192
+        }
+        return 0x7E
+    }
+    if last1 == 0x09B2 {
+        if bijoy_special_l(bijoy_last_str(buf, 3))
+            || bijoy_last_str(buf, 5) == "স্প্ল" {
+            return 0x0192
+        }
+        return 0x7E
+    }
+    if last1 == 0x09B7 {
+        if bijoy_last_str(buf, 3) == "ক্ষ" { return 0x201A }
+        return 0x7E
+    }
+    if bijoy_base_line_right(last1) { return 0x7E }
+    0x201A
+}
+
+// ৃ-kar glyph by preceding cluster shape.
+fn bijoy_rri_kar(buf: Vec<u64>) -> u64 {
+    if buf.len() == 0 { return 0x2026 }
+    if bijoy_base_line_right(buf[buf.len() - 1]) { return 0x201E }
+    0x2026
+}
+
+fn bijoy_map_lookup(key: str) -> Option<str> {
+    let lo: u64 = 0
+    let hi: u64 = BIJOY_MAP.len()
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if std.bytes.cmp(BIJOY_MAP[mid].0, key) == .Less {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    if lo < BIJOY_MAP.len() && BIJOY_MAP[lo].0 == key {
+        return .Some(BIJOY_MAP[lo].1.clone())
+    }
+    .None
+}
+
+fn bijoy_map_rev_lookup(key: str) -> Option<str> {
+    let lo: u64 = 0
+    let hi: u64 = BIJOY_MAP_REV.len()
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if std.bytes.cmp(BIJOY_MAP_REV[mid].0, key) == .Less {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    if lo < BIJOY_MAP_REV.len() && BIJOY_MAP_REV[lo].0 == key {
+        return .Some(BIJOY_MAP_REV[lo].1.clone())
+    }
+    .None
+}
+
+// Convert the pending cluster buffer to Bijoy bytes in `out`:
+// strips a leading র্ (reph), a র+ZWJ prefix, a trailing
+// ্‌য (য-ফলা) and a trailing hasanta; looks the remainder up
+// in the table (unknown clusters append nothing, matching
+// the reference); then appends ¨ (য-ফলা), © (reph), &
+// (hasanta) in that order.
+fn bijoy_flush(mut buf: Vec<u64>, mut out: Vec<u64>) {
+    let reph = false
+    let zfola = false
+    let hasanta = false
+    let start: u64 = 0
+    let skip_zwj = false
+    if buf.len() >= 2 && buf[0] == 0x09B0 && buf[1] == 0x09CD {
+        start = 2
+        reph = true
+    }
+    if start == 0 && buf.len() >= 2 && buf[0] == 0x09B0 && buf[1] == 0x200D {
+        skip_zwj = true
+    }
+    let end: u64 = buf.len()
+    if end - start >= 2 && buf[end - 2] == 0x09CD && buf[end - 1] == 0x09AF {
+        end = end - 2
+        zfola = true
+    }
+    if end > start && buf[end - 1] == 0x09CD {
+        end = end - 1
+        hasanta = true
+    }
+    let key_pts = Vec.with_capacity<u64>(end - start)
+    for i in start..end {
+        if skip_zwj && i == 1 { continue }
+        key_pts.push(buf[i])
+    }
+    let mapped = bijoy_map_lookup(str_of(key_pts, 0, key_pts.len()))
+    if mapped.is_some() {
+        let m_cps = cps(mapped ?? "")
+        for i in 0..m_cps.len() {
+            out.push(m_cps[i])
+        }
+    }
+    buf.clear()
+    if zfola { out.push(0x00A8) }
+    if reph { out.push(0x00A9) }
+    if hasanta { out.push(0x26) }
+}
+
+/// Convert Bangla Unicode text to Bijoy 2000 encoding.
+/// `unicode_to_bijoy("বিজয় ২০০০")` is "weRq 2000",
+/// `unicode_to_bijoy("বাংলা আমার ভাষা।")` is
+/// "evsjv Avgvi fvlv|". Non-Bangla characters pass through.
+pub fn unicode_to_bijoy(s: str) -> str {
+    let points = cps(s)
+    let out = Vec.with_capacity<u64>(points.len())
+    let buf = Vec.with_capacity<u64>(8)
+    let encountered = false
+    for i in 0..points.len() {
+        let cp = points[i]
+        if cp == 0x09CB {
+            // ো: front ে glyph, cluster, then া glyph `v`.
+            out.push(if bijoy_front_facing(points, i) { 0x2020 } else { 0x2021 })
+            bijoy_flush(mut buf, mut out)
+            out.push(0x76)
+        } else if cp == 0x09CC {
+            // ৌ: front ে glyph, cluster, then `Š`.
+            out.push(if bijoy_front_facing(points, i) { 0x2020 } else { 0x2021 })
+            bijoy_flush(mut buf, mut out)
+            out.push(0x0160)
+        } else if cp == 0x09BF {
+            out.push(0x77)
+            bijoy_flush(mut buf, mut out)
+        } else if cp == 0x09C7 {
+            out.push(if bijoy_front_facing(points, i) { 0x2020 } else { 0x2021 })
+            bijoy_flush(mut buf, mut out)
+        } else if cp == 0x09C8 {
+            out.push(if bijoy_front_facing(points, i) { 0x02C6 } else { 0x2030 })
+            bijoy_flush(mut buf, mut out)
+        } else if cp == 0x09C1 {
+            if buf.len() == 1 && buf[0] == 0x0997 {
+                out.push(0x00B8)
+                buf.clear()
+            } else if buf.len() == 1 && buf[0] == 0x09B6 {
+                out.push(0x00EF)
+                buf.clear()
+            } else if buf.len() == 1 && buf[0] == 0x09B9 {
+                out.push(0x00FB)
+                buf.clear()
+            } else if buf.len() >= 2 && buf[buf.len() - 2] == 0x09CD
+                && buf[buf.len() - 1] == 0x09A4 {
+                bijoy_flush(mut buf, mut out)
+                out = out.slice(0, out.len() - 1)
+                out.push(0x2018)
+            } else {
+                let k = bijoy_u_kar(buf)
+                bijoy_flush(mut buf, mut out)
+                out.push(k)
+            }
+        } else if cp == 0x09C3 && buf.len() == 1 && buf[0] == 0x09B9 {
+            out.push(0x00FC)
+            buf.clear()
+        } else if cp >= 0x09BE && cp <= 0x09CC {
+            let k = if cp == 0x09BE {
+                0x76
+            } else if cp == 0x09C0 {
+                0x78
+            } else if cp == 0x09C2 {
+                bijoy_uu_kar(buf)
+            } else {
+                bijoy_rri_kar(buf)
+            }
+            bijoy_flush(mut buf, mut out)
+            out.push(k)
+        } else if cp == 0x09CD {
+            encountered = true
+            buf.push(cp)
+        } else if cp == 0x0964 {
+            bijoy_flush(mut buf, mut out)
+            out.push(0x7C)
+        } else if cp == 0x0965 {
+            bijoy_flush(mut buf, mut out)
+            out.push(0x5C)
+        } else if cp == 0x200D {
+            buf.push(cp)
+        } else if cp == 0x200C {
+            if buf.len() > 0 && buf[buf.len() - 1] == 0x09CD {
+                buf = buf.slice(0, buf.len() - 1)
+                bijoy_flush(mut buf, mut out)
+                out.push(0x26)
+                encountered = false
+            }
+        } else if encountered {
+            buf.push(cp)
+            encountered = false
+        } else if (cp >= 0x0980 && cp <= 0x09FF) || cp == 0x2018
+            || cp == 0x2019 || cp == 0x201C || cp == 0x201D {
+            bijoy_flush(mut buf, mut out)
+            buf.push(cp)
+        } else {
+            bijoy_flush(mut buf, mut out)
+            out.push(cp)
+        }
+    }
+    if buf.len() > 0 {
+        bijoy_flush(mut buf, mut out)
+    }
+    str_of(out, 0, out.len())
+}
+
+// ---- reverse: Bijoy -> Unicode ----
+
+priv fn bijoy_rev_flush(front: u64, cluster: str, back: u64, zfola: bool, reph: bool, hasanta: bool) -> str {
+    let out = ""
+    if cluster == "" && front == 0 && back == 0 && !zfola && !reph && !hasanta {
+        return out
+    }
+    if reph { out.push("র্") }
+    out.push(cluster)
+    if zfola { out.push("্য") }
+    if front == 0x09C7 && back == 0x09BE {
+        out.push("ো")
+    } else if front == 0x09C7 && back == 0x09CC {
+        out.push("ৌ")
+    } else {
+        if front != 0 { out.push(cp_str(front)) }
+        if back != 0 { out.push(cp_str(back)) }
+    }
+    if hasanta { out.push("্") }
+    out
+}
+
+fn bijoy_back_kar(cp: u64) -> u64 {
+    if cp == 0x76 { return 0x09BE }
+    if cp == 0x78 { return 0x09C0 }
+    if cp == 0x7A || cp == 0x79 || cp == 0x2013 || cp == 0x201C {
+        return 0x09C1
+    }
+    if cp == 0x7E || cp == 0x0192 || cp == 0x201A { return 0x09C2 }
+    if cp == 0x201E || cp == 0x2026 { return 0x09C3 }
+    if cp == 0x0160 { return 0x09CC }
+    0
+}
+
+fn bijoy_is_back_kar(cp: u64) -> bool {
+    bijoy_back_kar(cp) != 0
+}
+
+fn bijoy_is_front_kar(cp: u64) -> bool {
+    cp == 0x77 || cp == 0x2020 || cp == 0x2021 || cp == 0x02C6 || cp == 0x2030
+}
+
+fn bijoy_starts_cluster(points: Vec<u64>, i: u64) -> bool {
+    if i >= points.len() { return false }
+    let cp = points[i]
+    if bijoy_is_front_kar(cp) || bijoy_is_back_kar(cp) { return false }
+    if cp == 0x00A8 || cp == 0x00A9 || cp == 0x26 { return false }
+    if cp == 32 || cp == 9 || cp == 10 || cp == 13 { return false }
+    true
+}
+
+/// Convert Bijoy 2000 text (as Unicode codepoints of the
+/// legacy bytes) back to Bangla Unicode.
+/// `bijoy_to_unicode("evsjv Avgvi fvlv|")` is
+/// "বাংলা আমার ভাষা।". See the file header for the known
+/// limits (joiners, ASCII digit/pipe ambiguity, and the
+/// forward loss for ত-final conjunct + ু beyond স্তু/ন্তু).
+pub fn bijoy_to_unicode(s: str) -> str {
+    let points = cps(s)
+    let out = ""
+    let front: u64 = 0
+    let back: u64 = 0
+    let cluster = ""
+    let have_cluster = false
+    let zfola = false
+    let reph = false
+    let hasanta = false
+    let i: u64 = 0
+    while i < points.len() {
+        let cp = points[i]
+        if bijoy_is_front_kar(cp) {
+            out.push(bijoy_rev_flush(front, cluster, back, zfola, reph, hasanta))
+            front = if cp == 0x77 {
+                0x09BF
+            } else if cp == 0x02C6 || cp == 0x2030 {
+                0x09C8
+            } else {
+                0x09C7
+            }
+            back = 0
+            cluster = ""
+            have_cluster = false
+            zfola = false
+            reph = false
+            hasanta = false
+            i = i + 1
+            continue
+        }
+        if bijoy_is_back_kar(cp) {
+            back = bijoy_back_kar(cp)
+            i = i + 1
+            continue
+        }
+        if cp == 0x00A8 {
+            zfola = true
+            i = i + 1
+            continue
+        }
+        if cp == 0x00A9 {
+            reph = true
+            i = i + 1
+            continue
+        }
+        if cp == 0x26 {
+            hasanta = true
+            out.push(bijoy_rev_flush(front, cluster, back, zfola, reph, hasanta))
+            front = 0
+            back = 0
+            cluster = ""
+            have_cluster = false
+            zfola = false
+            reph = false
+            hasanta = false
+            if bijoy_starts_cluster(points, i + 1) {
+                out.push(cp_str(0x200C))
+            }
+            i = i + 1
+            continue
+        }
+        if cp == 0x00B8 || cp == 0x00EF || cp == 0x00FB || cp == 0x00FC {
+            out.push(bijoy_rev_flush(front, cluster, back, zfola, reph, hasanta))
+            front = 0
+            back = 0
+            cluster = ""
+            have_cluster = false
+            zfola = false
+            reph = false
+            hasanta = false
+            out.push(if cp == 0x00B8 {
+                "গু"
+            } else if cp == 0x00EF {
+                "শু"
+            } else if cp == 0x00FB {
+                "হু"
+            } else {
+                "হৃ"
+            })
+            i = i + 1
+            continue
+        }
+        if cp == 0x00AF && i + 1 < points.len() && points[i + 1] == 0x2018 {
+            // স্তু special: ¯‘ in forward output.
+            out.push(bijoy_rev_flush(front, cluster, back, zfola, reph, hasanta))
+            front = 0
+            cluster = "স্ত"
+            back = 0x09C1
+            have_cluster = true
+            zfola = false
+            reph = false
+            hasanta = false
+            i = i + 2
+            continue
+        }
+        if cp == 0x0161 && i + 1 < points.len() && points[i + 1] == 0x2018 {
+            // ন্তু special: š‘ in forward output.
+            out.push(bijoy_rev_flush(front, cluster, back, zfola, reph, hasanta))
+            front = 0
+            cluster = "ন্ত"
+            back = 0x09C1
+            have_cluster = true
+            zfola = false
+            reph = false
+            hasanta = false
+            i = i + 2
+            continue
+        }
+        // Longest cluster match (3, 2, then 1 codepoints).
+        let matched = ""
+        let mlen: u64 = 0
+        let take: u64 = 3
+        while take > 0 {
+            if i + take <= points.len() && matched == "" {
+                let cand = str_of(points, i, i + take)
+                let hit = bijoy_map_rev_lookup(cand)
+                if hit.is_some() {
+                    matched = hit ?? ""
+                    mlen = take
+                }
+            }
+            take = take - 1
+        }
+        if matched != "" {
+            if have_cluster {
+                out.push(bijoy_rev_flush(front, cluster, back, zfola, reph, hasanta))
+                front = 0
+                back = 0
+                zfola = false
+                reph = false
+                hasanta = false
+            }
+            cluster = matched
+            have_cluster = true
+            i = i + mlen
+            continue
+        }
+        // Fallback: flush, then map or pass through one char.
+        out.push(bijoy_rev_flush(front, cluster, back, zfola, reph, hasanta))
+        front = 0
+        back = 0
+        cluster = ""
+        have_cluster = false
+        zfola = false
+        reph = false
+        hasanta = false
+        if cp >= 48 && cp <= 57 {
+            out.push(cp_str(0x09E6 + cp - 48))
+        } else if cp == 0x7C {
+            out.push("।")
+        } else if cp == 0x5C {
+            out.push("॥")
+        } else {
+            out.push(cp_str(cp))
+        }
+        i = i + 1
+    }
+    out.push(bijoy_rev_flush(front, cluster, back, zfola, reph, hasanta))
+    out
+}

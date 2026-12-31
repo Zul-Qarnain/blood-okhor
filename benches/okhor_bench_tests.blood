@@ -181,3 +181,31 @@ pub fn bench_layoutfile_parse(mut b: std.perf.Bencher) -> u64 {
     }
     acc
 }
+
+pub fn bench_bijoy(mut b: std.perf.Bencher) -> u64 {
+    let p = bangla_paragraph()
+    let bijoy = okhor.unicode_to_bijoy(p)
+    let acc: u64 = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(okhor.unicode_to_bijoy(p).len())
+        acc = acc.wrapping_add(okhor.bijoy_to_unicode(bijoy).len())
+    }
+    acc
+}
+
+pub fn bench_dictionary(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    while b.step() {
+        for i in 0..50 {
+            acc = acc.wrapping_add(okhor.dictionary_count())
+            if okhor.dictionary_word_at(100000 + i).is_some() {
+                acc = acc.wrapping_add(1u64)
+            }
+            if okhor.is_in_dictionary("অভিধান") {
+                acc = acc.wrapping_add(1u64)
+            }
+            acc = acc.wrapping_add(okhor.dictionary_tier("অভিধান") ?? 99)
+        }
+    }
+    acc
+}

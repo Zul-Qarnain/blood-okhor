@@ -4,6 +4,83 @@ All notable changes to Okhor are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/), semantic
 versioning.
 
+## [0.4.0] — 2026-12-31
+
+Dictionary + Bijoy release: the full union of every available
+permissively licensed word source, plus Bijoy (legacy)
+conversion. Raw sources are committed under `data/` with
+licenses and checksums (`data/README.md`); generated data is
+reproducible via `tools/generate_dictionary.py` and
+`tools/generate_bijoy.py`. API additive (`caps: []`
+unchanged); `transliterate`/`transliterate_raw` outputs are
+unchanged (golden battery below).
+
+### Added
+
+- Full dictionary (213,849 unique words): upodesh words (MIT,
+  OpenBangla), Google bn lexicon words (CC BY 4.0) and bn_50k
+  words (CC BY-SA 4.0), unioned with the original 184 roots,
+  shipped as compact bucketed blobs with a reverse-phonetic
+  index (`src/dict_data.blood`, generated). Frequency tiers
+  from bn_50k counts live in `src/weights_data.blood` — the
+  only CC BY-SA 4.0 data file (see NOTICE).
+- API: `dictionary_count()`, `dictionary_word_at(index)`,
+  `dictionary_page(start, n)`, `dictionary_tier(word)`.
+  `dictionary_words()` still returns the original 184 roots.
+- `is_in_dictionary` searches the full union (after the
+  original roots+suffix search, so common-word lookups keep
+  their fast path), with nukta/vowel-sign normalisation of
+  the input and up to two plain suffix strips over the full
+  set.
+- `candidates`/`suggest` gain full-dictionary bands for
+  non-original words: exact reverse-phonetic matches score
+  93000 + 10*tier (85000 + 10*tier when the plain
+  transliteration is itself a known word of equal-or-higher
+  tier); reverse-prefix matches score 70000 + 200*tier
+  (best 24 kept; scans capped at 4096 entries). Original-root
+  bands/scores unchanged.
+- `spell_suggestions` also searches the full-dictionary
+  bucket sharing the word's first codepoint (edit distance
+  <= 2, length-filtered), merged with the exhaustive
+  original-roots search by (distance, weight, order).
+- Bijoy (legacy) conversion: `unicode_to_bijoy(s)` and
+  `bijoy_to_unicode(s)` (`src/bijoy.blood`), original Blood
+  code around the 260-entry conversion table reused as data
+  under MIT from OpenBangla/poriborton (see NOTICE).
+  Round-trip tests cover the poriborton MIT test vectors.
+
+### Changed (golden outputs)
+
+Battery: 54 phonetic inputs + 10 spell inputs run on v0.3.0
+(git worktree at 62d96c2) and 0.4.0. `transliterate` and
+`transliterate_raw` are byte-identical on all 54 —
+`transliterate_raw` everywhere, by construction.
+`suggest` top-1 changes exactly 3, each a dictionary
+spelling now beating the scheme guess: `sona` সনা -> সোনা,
+`tomake` তমাকে -> তোমাকে, `proyojon` প্রয়জন -> প্রয়োজন.
+28 further inputs keep the same top-1 with expanded tails
+(full-dictionary prefix words). `spell_suggestions` changes:
+বাংল keeps বাংলা first (tail now nearer bucket words
+বাল/বাবল/...), ভালোবাসা now known (returns []), অভিধন ->
+অভিধা/অভিজন/অভিধান/... (was []), জেলম list replaced by
+bucket neighbours জেল/জেলে/জেলা/জেলি/জুলম, কম্পিউটর gains
+full-dict neighbours after কম্পিউটার, সোন tail changes.
+One existing test premise changed: জেলা is a genuine
+full-dictionary word now, so the userdict spell test uses
+জেলম as its unknown near-miss instead.
+
+### Performance (same harness, median ns/iter)
+
+transliterate 403031 -> 396871 (0.98x), transliterate_raw
+824611 -> 818615 (0.99x) — no regression. suggest
+1828005 -> 4629789 per 60 calls (~30µs -> ~77µs per call,
+interactive). spell 1337328 -> 44635298 per 40 calls
+(~33µs -> ~1.1ms per call; bucketed over the full set).
+New benches: bijoy 2355349 (fwd+rev paragraph),
+dictionary 442422 (count/word_at/is_in/tier x50).
+`blood check` ~0.5s warm / ~1.3s cold-parsing the generated
+files; tests 40/40.
+
 ## [0.3.0] — 2026-12-31
 
 Clean-room improvement release built from a static
