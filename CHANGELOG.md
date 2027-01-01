@@ -4,6 +4,60 @@ All notable changes to Okhor are documented here. Format:
 [Keep a Changelog](https://keepachangelog.com/), semantic
 versioning.
 
+## [0.5.1] — 2027-01-01
+
+Quality fix for sentence-case / all-caps typing, from a real
+Arch/KDE typing test: "Amar nam Mohammad Shihab Hossain"
+committed as "আমার নামে মহাম্ম্দ ষিহাব হস্সাইন" (plus a
+tofu-like broken glyph in the KDE candidate/preedit rendering
+of the wrong conjuncts). Root cause: case variants of a word
+only consulted the autocorrect table, so a dictionary word
+whose natural spelling differs from its reverse-phonetic
+spelling (শিহাব, আমার) fell through to the raw scheme, where
+capitals are phonemes (S = ষ, R = ড়, D = ড), and the name
+spellings মোহাম্মদ / হোসাইন were not reachable from the
+natural romanisations mohammad / hossain at all.
+
+### Fixed
+
+- Case-variant resolution (`case_pattern` gate): sentence-case
+  words resolve their lowering through learned/user/common/
+  autocorrect tables; all-caps words additionally through the
+  original-root and full-dictionary reverse-spelling indexes.
+  Mixed-case phonetic words (kI, kOI, Igol) are untouched —
+  the v0.1.1 golden lock stays byte-identical (all 40
+  pre-existing tests pass unchanged).
+- `transliterate` now gives: Amar/amar/AMAR → আমার,
+  Mohammad/mohammad/MOHAMMAD → মোহাম্মদ, Shihab/shihab/
+  SHIHAB → শিহাব, Hossain/hossain/HOSSAIN → হোসাইন.
+- Candidate ranking: common-spelling fixes share the 100000
+  autocorrect band; sentence-case/all-caps lowerings rank
+  their exact hits at 100000/99000/98000, so the dictionary
+  word is top-1 in any case pattern (`suggest` and the IME
+  session commit inherit this).
+- Session/bridge: no API change needed — composition and
+  candidates flow through the fixed paths.
+
+### Added
+
+- `COMMON_FIXES` table (33 entries): name spellings
+  (mohammad/mohammed/mohamad/muhammad, shihab, hossain/
+  hosain/hossein/hussain/husain, rahman, islam, ahmed, ali,
+  chowdhury, sarker) and everyday words the bare scheme
+  writes wrongly (apni আপনি, tomake তোমাকে, dim ডিম,
+  coffee কফি, call কল, surjo সূর্য, …). Output flips are
+  limited to these typed words (any case) plus all-caps
+  words whose lowering is an exact dictionary reverse
+  spelling; each flip is covered by the new corpus.
+- Golden corpus `tests/golden_corpus_tests.blood`: 786 cases
+  (handwritten sentences/words, sentence-case and all-caps
+  variants, name spellings, dictionary reverse spellings).
+  Measured on 1,384 probe cases before/after: commit-or-top1
+  accuracy 83.5% → 94.3%; all-caps 33.7% → 91.7%;
+  capital-first 65.5% → 81.0% (remaining misses are
+  phoneme-capital ambiguities like Tumi/Dhormo, kept
+  scheme-faithful on purpose).
+
 ## [0.5.0] — 2026-12-31
 
 Architecture perfection pass (evidence: Blood 0.0.27

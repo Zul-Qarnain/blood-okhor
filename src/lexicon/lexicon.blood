@@ -111,6 +111,36 @@ priv const AUTOCORRECT: [(str, str); 142] = [
     ("du:kho", "দুঃখ"),
 ]
 
+// Common spellings the bare scheme cannot produce (v0.5.1):
+// everyday words and names whose natural romanisation
+// transliterates letter-by-letter to a different word
+// ("mohammad" -> মহাম্মাদ, not মোহাম্মদ; "hossain" ->
+// হস্সাইন, not হোসাইন; "apni" -> আপ্নি, not আপনি). This is
+// the same dictionary-fix role Avro's word list plays. Kept
+// as a small separate table (linear scan) so the generated
+// AUTOCORRECT index tables above stay byte-stable.
+priv const COMMON_FIXES: [(str, str); 32] = [
+    // Names (the reported typing-test failures, any case).
+    ("mohammad", "মোহাম্মদ"), ("mohammed", "মোহাম্মদ"),
+    ("mohamad", "মোহাম্মদ"), ("muhammad", "মুহাম্মদ"),
+    ("shihab", "শিহাব"),
+    ("hossain", "হোসাইন"), ("hosain", "হোসাইন"),
+    ("hossein", "হোসাইন"), ("hussain", "হুসাইন"),
+    ("husain", "হুসাইন"),
+    ("rahman", "রহমান"), ("islam", "ইসলাম"),
+    ("ahmed", "আহমেদ"), ("ali", "আলী"),
+    ("chowdhury", "চৌধুরী"), ("sarker", "সরকার"),
+    // Everyday words the scheme conjuncts or voices wrongly.
+    ("apni", "আপনি"), ("tomake", "তোমাকে"),
+    ("poysha", "পয়সা"), ("mangsho", "মাংস"),
+    ("dim", "ডিম"), ("coffee", "কফি"), ("call", "কল"),
+    ("rajdhani", "রাজধানী"), ("dhakay", "ঢাকায়"),
+    ("uthi", "উঠি"), ("utho", "উঠো"),
+    ("ajker", "আজকের"), ("porte", "পড়তে"),
+    ("surjo", "সূর্য"), ("chatra", "ছাত্র"),
+    ("bikal", "বিকাল"),
+]
+
 // ---- generated index tables (v0.2.0) ----
 
 // Derived from WORDS/AUTOCORRECT above by an offline script:
@@ -905,6 +935,31 @@ priv fn dict_word_by_rev(rev: str) -> Option<str> {
     let at = rev_lower_bound(rev)
     if at < 184 && WORD_REV[WORD_REV_SORTED[at]] == rev {
         return .Some(WORDS[WORD_REV_SORTED[at]].clone())
+    }
+    .None
+}
+
+// v0.5.1: exact-match lookup in COMMON_FIXES (see the table).
+// Consulted by the scheme layer for exact typed words and
+// for their sentence-case / all-caps lowerings, and by the
+// ranker at the autocorrect band.
+priv fn common_fix_word(word: str) -> Option<str> {
+    for i in 0..COMMON_FIXES.len() {
+        if COMMON_FIXES[i].0 == word {
+            return .Some(COMMON_FIXES[i].1.clone())
+        }
+    }
+    .None
+}
+
+// v0.5.1: exact reverse-phonetic match in the full union
+// dictionary (the rev blobs), if any. One prefix-range probe
+// capped at the first entry: exactness is decided by string
+// equality with the stored reverse spelling.
+priv fn dict_word_by_rev_full(rev: str) -> Option<str> {
+    let found = rev_prefix_entries(rev, 1)
+    if found.len() > 0 && found[0].0 == rev {
+        return .Some(dict_word_at_global(found[0].1))
     }
     .None
 }

@@ -64,7 +64,7 @@ pub fn autocorrect_add(mut rules: Autocorrect, from: str, to: str) {
 
 /// The package version, as a string.
 pub fn version() -> str {
-    "0.5.0"
+    "0.5.1"
 }
 
 // ---- shared helpers (same namespace, used by the other files) ----
@@ -531,7 +531,9 @@ priv fn rules_find(rules: Autocorrect, word: str) -> Option<str> {
 
 // Resolve one typed stem to its Bangla base: learned words
 // first (strongest count), then user rules, then the
-// built-in autocorrect table, then the dictionary index.
+// built-in autocorrect table, the common-spelling fixes,
+// then the dictionary index (original roots and the full
+// union reverse index, v0.5.1).
 priv fn resolve_stem(stem: str, rules: Autocorrect, dict: UserDict) -> Option<str> {
     let learned = dict_best(dict, stem)
     if learned.is_some() { return learned }
@@ -539,9 +541,67 @@ priv fn resolve_stem(stem: str, rules: Autocorrect, dict: UserDict) -> Option<st
     if ruled.is_some() { return ruled }
     let hit = autocorrect_word(stem)
     if hit.is_some() { return hit }
+    let fixed = common_fix_word(stem)
+    if fixed.is_some() { return fixed }
     let by_rev = dict_word_by_rev(stem)
     if by_rev.is_some() { return by_rev }
-    .None
+    dict_word_by_rev_full(stem)
+}
+
+// Case pattern of a typed word for variant resolution
+// (v0.5.1): 1 = sentence-case (first letter upper, no other
+// upper), 2 = all-caps (some upper, no lower), 0 = anything
+// else (all-lowercase or mixed-case phonetic like kI / kOI,
+// whose capitals are phonemes and must reach the raw scheme
+// untouched).
+priv fn case_pattern(word: str) -> u64 {
+    if word.len() == 0 { return 0 }
+    let first = word.byte(0)
+    let first_upper = first >= 65 && first <= 90
+    let rest_upper = false
+    let any_lower = false
+    let any_upper = first_upper
+    for i in 0..word.len() {
+        let b = word.byte(i)
+        if b >= 97 && b <= 122 { any_lower = true }
+        if b >= 65 && b <= 90 {
+            any_upper = true
+            if i > 0 { rest_upper = true }
+        }
+    }
+    if first_upper && !rest_upper { return 1 }
+    if any_upper && !any_lower { return 2 }
+    0
+}
+
+// Resolve a lowercased case variant (sentence-case or
+// all-caps typed word, v0.5.1): the same exact-match tables
+// as `resolve_stem`, so "Shihab" resolves through "shihab"
+// to শিহাব instead of falling through to the raw scheme
+// (where capital S is the ষ phoneme) and "AMAR" through
+// "amar" to আমার instead of আমড় (capital R is ড়). The raw
+// scheme fallback in convert_word_slow still sees the
+// original casing, so phonetic capitals with no lowercase
+// dictionary hit (Taka -> টাকা, Nodi -> ণদি) are unchanged.
+// `deep` (all-caps variants only) also consults the
+// reverse-spelling dictionary indexes; sentence-case stays
+// shallow (learned/rules/common/autocorrect) because a
+// word-initial capital is often a phoneme there
+// (Igol -> ঈগল, Taka -> টাকা) whose lowering must not
+// outrank the scheme via a coincidental reverse hit.
+priv fn resolve_lowered(lowered: str, rules: Autocorrect, dict: UserDict, deep: bool) -> Option<str> {
+    let learned = dict_best(dict, lowered)
+    if learned.is_some() { return learned }
+    let ruled = rules_find(rules, lowered)
+    if ruled.is_some() { return ruled }
+    let fixed = common_fix_word(lowered)
+    if fixed.is_some() { return fixed }
+    let hit = autocorrect_word(lowered)
+    if hit.is_some() { return hit }
+    if !deep { return .None }
+    let by_rev = dict_word_by_rev(lowered)
+    if by_rev.is_some() { return by_rev }
+    dict_word_by_rev_full(lowered)
 }
 
 // Compound suffix spellings for the stem+suffix fallback in
@@ -566,11 +626,16 @@ priv fn compound_form(word: str, rules: Autocorrect, dict: UserDict) -> Option<s
         if base.is_some() {
             return .Some(join_suffix(base ?? "", bns[i]))
         }
-        let lowered = lower_first(stem)
-        if lowered != stem {
-            let base2 = resolve_stem(lowered, rules, dict)
+        let pattern = case_pattern(stem)
+        if pattern == 1 {
+            let base2 = resolve_lowered(lower_first(stem), rules, dict, false)
             if base2.is_some() {
                 return .Some(join_suffix(base2 ?? "", bns[i]))
+            }
+        } else if pattern == 2 {
+            let base3 = resolve_lowered(word_lower(stem), rules, dict, true)
+            if base3.is_some() {
+                return .Some(join_suffix(base3 ?? "", bns[i]))
             }
         }
     }
@@ -585,6 +650,8 @@ priv fn convert_word(word: str, rules: Autocorrect, dict: UserDict, any_upper: b
     for i in 0..rules.entries.len() {
         if rules.entries[i].0 == word { return rules.entries[i].1.clone() }
     }
+    let fixed = common_fix_word(word)
+    if fixed.is_some() { return fixed ?? "" }
     let hit = autocorrect_word(word)
     if hit.is_some() { return hit ?? "" }
     convert_word_slow(word, rules, dict, any_upper)
@@ -599,23 +666,22 @@ priv fn convert_word_slow(word: str, rules: Autocorrect, dict: UserDict, any_upp
     // tables (Facebook / FACEBOOK -> ফেসবুক); the raw scheme
     // below still sees the original casing, and any_upper
     // arrives precomputed from the caller's byte scan.
-    let lowered = if any_upper { lower_first(word) } else { word }
-    if lowered != word {
-        let l2 = dict_best(dict, lowered)
-        if l2.is_some() { return l2 ?? "" }
-        let r2 = rules_find(rules, lowered)
-        if r2.is_some() { return r2 ?? "" }
-        let h2 = autocorrect_word(lowered)
-        if h2.is_some() { return h2 ?? "" }
-    }
-    let lowered_all = if any_upper { word_lower(word) } else { word }
-    if lowered_all != word && lowered_all != lowered {
-        let l3 = dict_best(dict, lowered_all)
-        if l3.is_some() { return l3 ?? "" }
-        let r3 = rules_find(rules, lowered_all)
-        if r3.is_some() { return r3 ?? "" }
-        let h3 = autocorrect_word(lowered_all)
-        if h3.is_some() { return h3 ?? "" }
+    // v0.5.1: variants resolve through the full exact-match
+    // chain (learned, user rules, common fixes, autocorrect,
+    // original-root and full-dictionary reverse spellings),
+    // so Shihab -> শিহাব and AMAR -> আমার instead of the raw
+    // capital-phoneme fallthrough (ষিহাব, আমড়).
+    if any_upper {
+        let pattern = case_pattern(word)
+        if pattern == 1 {
+            let lowered = lower_first(word)
+            let l2 = resolve_lowered(lowered, rules, dict, false)
+            if l2.is_some() { return l2 ?? "" }
+        } else if pattern == 2 {
+            let lowered_all = word_lower(word)
+            let l3 = resolve_lowered(lowered_all, rules, dict, true)
+            if l3.is_some() { return l3 ?? "" }
+        }
     }
     // Stem+suffix fallback (v0.3.0): manushgulo is মানুষ plus
     // গুলো, not the conjuncted raw string মানুশ্গুলো.

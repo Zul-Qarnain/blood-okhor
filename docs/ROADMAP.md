@@ -1,6 +1,6 @@
 # Okhor roadmap
 
-Okhor 0.5.0 is a pure-Blood Bangla input-method logic library:
+Okhor 0.5.1 is a pure-Blood Bangla input-method logic library:
 Avro Phonetic engine, five fixed layouts, typing automation,
 suggestions/autocorrect/dictionary helpers, and reverse
 phonetic. Everything below is **not** in 0.2.0. Each item is

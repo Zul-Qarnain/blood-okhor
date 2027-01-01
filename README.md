@@ -25,7 +25,7 @@ source code or dictionary/data files were copied from
 Avro Keyboard (MPL-2.0) or OpenBangla Keyboard (GPL-3.0);
 see `NOTICE` and `docs/ANALYSIS.md`.
 
-**Status: published 0.5.0.** Okhor is available on
+**Status: published 0.5.1.** Okhor is available on
 [GitHub](https://github.com/Zul-Qarnain/blood-okhor) and in
 the [blood.supply](https://blood.supply/registry/#/zul-qarnain/okhor)
 registry (see *Install* below).
@@ -37,9 +37,10 @@ pure Blood conversion logic with no OS IME app shell yet
 213,849-word union of upodesh + Google lexicon + bn_50k +
 the original 184 roots, generated into a bucketed blob
 index (see *Suggestions, dictionary, spell-check* below
-and `docs/ARCHITECTURE.md`). 0.5.0 is an architecture-only
+and `docs/ARCHITECTURE.md`). 0.5.0 was an architecture-only
 release (layered `src/`, split generated data, tightened
-visibility) with no behaviour change. Spell
+visibility) with no behaviour change; 0.5.1 fixes
+sentence-case/all-caps typing (see CHANGELOG). Spell
 search over the full dictionary is bucketed by first letter
 (dictionary words whose first letter is itself mistyped are
 found only among the original 184 roots). Bijoy conversion
@@ -53,7 +54,7 @@ can be imported as editable custom layouts.
 From GitHub:
 
 ```sh
-blood pkg add github:Zul-Qarnain/blood-okhor@v0.5.0 --name okhor
+blood pkg add github:Zul-Qarnain/blood-okhor@v0.5.1 --name okhor
 ```
 
 Or from the [blood.supply registry](https://blood.supply/registry/#/zul-qarnain/okhor):
@@ -95,7 +96,7 @@ A second, larger probe of edge cases lives in
 
 ## API
 
-Namespace `okhor`, version `0.5.0` (`okhor.version()`).
+Namespace `okhor`, version `0.5.1` (`okhor.version()`).
 
 ### Avro Phonetic — English -> Bangla
 

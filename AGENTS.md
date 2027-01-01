@@ -1,7 +1,7 @@
 # Okhor — agent/contributor quick rules
 
 Pure-Blood Bangla IME engine (`caps: []`, namespace
-`okhor`, published 0.5.0). Clean-room: never copy code or
+`okhor`, published 0.5.1). Clean-room: never copy code or
 dictionary data from Avro Keyboard (MPL-2.0) or OpenBangla
 Keyboard (GPL-3.0); see `NOTICE`. Full picture:
 `docs/ARCHITECTURE.md`.
@@ -12,7 +12,7 @@ Keyboard (GPL-3.0); see `NOTICE`. Full picture:
 B="$HOME/.blood/toolchains/v0.0.27/blood"
 $B check        # must pass
 $B lint         # must report 0 findings
-$B test         # 40/40, exact Unicode
+$B test         # 57/57, exact Unicode
 $B run okhor.examples.demo
 $B run okhor.examples.probe
 $B bench benches/okhor_bench_tests.blood --save v050-pre

@@ -210,7 +210,7 @@ test "digits and helpers" {
     assert okhor.to_ascii_digits("সাল ২০২৬") == "সাল 2026"
     assert okhor.contains_bangla("ami আমি")
     assert !okhor.contains_bangla("ami")
-    assert okhor.version() == "0.5.0"
+    assert okhor.version() == "0.5.1"
     assert okhor.phonetic_scheme().len() >= 50
 }
 

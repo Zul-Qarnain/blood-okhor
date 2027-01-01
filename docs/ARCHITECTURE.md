@@ -1,4 +1,4 @@
-# Okhor architecture (0.5.0)
+# Okhor architecture (0.5.1)
 
 Okhor is a pure-Blood, capability-free (`caps: []`) Bangla
 input-method *engine*: Avro Phonetic transliteration, five

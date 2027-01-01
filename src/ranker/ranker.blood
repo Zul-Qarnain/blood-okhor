@@ -229,6 +229,14 @@ priv fn meta_split(input: str) -> (str, str, str) {
 /// bn_50k log-frequency tier (0-9, see `dictionary_tier`), so
 /// common words rank first inside each band. Prefix scans
 /// cap at 4096 entries.
+///
+/// v0.5.1 additions: common-spelling fixes share the 100000
+/// autocorrect band (`mohammad` -> মোহাম্মদ, `hossain` ->
+/// হোসাইন), and sentence-case / all-caps inputs resolve
+/// their lowerings through the same exact tables (99000
+/// original-root reverse, 98000 full-dictionary reverse), so
+/// `Mohammad`, `MOHAMMAD` and `Shihab` rank the dictionary
+/// word first in any case pattern.
 pub fn candidates(input: str) -> Vec<(str, u64)> {
     if input == "" { return candidates_core(input) }
     let parts = meta_split(input)
@@ -254,6 +262,40 @@ priv fn candidates_core(input: str) -> Vec<(str, u64)> {
     if input == "" { return out }
     let hit = autocorrect_word(input)
     if hit.is_some() { push_scored(mut out, hit ?? "", 100000) }
+    // v0.5.1: common-spelling fixes (mohammad -> মোহাম্মদ,
+    // hossain -> হোসাইন) share the autocorrect band, and a
+    // sentence-case / all-caps input whose lowering hits one
+    // (or an autocorrect entry) ranks it there too, so
+    // Mohammad / MOHAMMAD / Shihab offer the dictionary word
+    // first instead of the raw capital-phoneme string.
+    let fixed = common_fix_word(input)
+    if fixed.is_some() { push_scored(mut out, fixed ?? "", 100000) }
+    let any_upper = false
+    for i in 0..input.len() {
+        let wb = input.byte(i)
+        if wb >= 65 && wb <= 90 { any_upper = true }
+    }
+    if any_upper {
+        let pattern = case_pattern(input)
+        if pattern == 1 {
+            let lowered = lower_first(input)
+            let vf = common_fix_word(lowered)
+            if vf.is_some() { push_scored(mut out, vf ?? "", 100000) }
+            let va = autocorrect_word(lowered)
+            if va.is_some() { push_scored(mut out, va ?? "", 100000) }
+        }
+        if pattern == 2 {
+            let lowered_all = word_lower(input)
+            let wf = common_fix_word(lowered_all)
+            if wf.is_some() { push_scored(mut out, wf ?? "", 100000) }
+            let wa = autocorrect_word(lowered_all)
+            if wa.is_some() { push_scored(mut out, wa ?? "", 100000) }
+            let wr = dict_word_by_rev(lowered_all)
+            if wr.is_some() { push_scored(mut out, wr ?? "", 99000) }
+            let wrf = dict_word_by_rev_full(lowered_all)
+            if wrf.is_some() { push_scored(mut out, wrf ?? "", 98000) }
+        }
+    }
     push_scored(mut out, transliterate(input), 90000)
     push_scored(mut out, transliterate_raw(input), 80000)
     let revs = rev_prefix_indices(input)

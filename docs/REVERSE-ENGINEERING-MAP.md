@@ -470,3 +470,31 @@ are on currently-missing/wrong paths probed in §4; verified by test run.)
 - Okhor-side claims in §4 are *probed* (executed on v0.2.0 via
   temporary tests, since removed); target-side expectations are
   *inferred* from code/tests unless marked read.
+
+
+## Addendum (2027-01-01, v0.5.1 quality pass)
+
+Re-audit after the Arch/KDE capital-typing bug report
+("Amar nam Mohammad Shihab Hossain" committed garbage).
+G9 (case handling) is now closed in the engine: sentence-case
+and all-caps variants resolve through exact-match tables
+(autocorrect + common-spelling fixes + reverse indexes for
+all-caps), gated by `case_pattern` so mixed-case phonetic
+capitals (kI, Igol, Taka) keep their scheme meaning; the
+v0.1.1 golden lock is byte-identical. Candidate ranking for
+names (mohammad/shihab/hossain) is top-1 in any case pattern.
+A 786-case golden corpus (`tests/golden_corpus_tests.blood`)
+locks the behaviour; on a 1,384-case probe the
+commit-or-top1 accuracy went 83.5% -> 94.3% (all-caps
+33.7% -> 91.7%).
+
+Still missing vs riti/Avro/OBK (unchanged, tracked as issues
+in ~/okhor-work/QUALITY-REPORT.md): G5 global ranking reorder
+(dictionary above raw phonetic as default — a major-version
+decision), smart quotes, include-English candidate, emoji
+candidates, Khipro mode, Bijoy boundary conversion in shells,
+Munir-Optima shift-E legacy private-use glyph U+F0B4 (kept
+byte-identical to the factual layout legend; tofu in fonts
+without the legacy glyph), context/bigram candidate boost,
+conjunct-aware edit distance, and OS shells beyond the
+app packages (IBus engine ships in okhor-app, not here).
